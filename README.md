@@ -8,20 +8,20 @@ The folder is organized as follows:
 - scripts       : scripts used to analyze/visualize the data 
 - figs          : figures resulting from "scripts"
 
-dat is a matlab struct with the following fields:
+data is a matlab struct with the following fields:
 
-%%% DATA INFO
+## DATA INFO
 - fname         : [str] original file containing the raw data
 - datapath      : [str] path of the original raw data file
 - monkey        : [str] initial of the monkey (e.g., "j")
 - task          : [str] short name of the task (e.g., "land") 
 
-%%% PLOTTING INFO
+## PLOTTING INFO
 - cmap          : [12 x 3] colormap (in RGB) for plotting all conditions
 - cmap2         : [360 x 3] colormap (in RGB) for plotting all angles
 - savepath      : [str] path where to save figures
 
-%%% TASK INFO
+## TASK INFO
 - params        : [struct] parameters used in the task
 - header        : [struct] original header containing target/TP info
 - TP            : [nTrial x 1] trial protocol # for every trial
@@ -42,7 +42,7 @@ dat is a matlab struct with the following fields:
 - target_pos  	: [1 x nTarg] target position of every target
 (convention for target_pos: 1 is central target, 2 is 0° or closest to >0°, i.e., rightward, then counterclockwise)
 
-%%% TRIAL INFO
+## TRIAL INFO
 - nMove         : [double] number of constrained movements per trial
 - nReach        : [double] number of target-to-target hand reaches per trial
 - target_seq  	: [nTrial x nReach+1] list of target NUMBER in the order they were reached in the trial (but they could be presented together)
@@ -56,7 +56,7 @@ dat is a matlab struct with the following fields:
 - reach_xend	: [nTrial x nReach] reach x end position (in cm)
 - reach_yend	: [nTrial x nReach] reach y end position (in cm)
 
-%%% TRIAL INFO
+## TRIAL INFO
 - start_label   : [str] event label used to align trial data (start)
 - stop_label    : [str] event label used to align trial data (stop)
 - win           : [1 x 2] offsets in s around start and stop events for slicing data
@@ -70,7 +70,7 @@ dat is a matlab struct with the following fields:
 - rew_times     : [nTrial x 1] time of reward (in s, rel. to session start)
 - trial_id      : [nTrial x 1] trial # in the session
 
-%%% BEHAVIORAL INFO
+## BEHAVIORAL INFO
 - behav_t       : [1 x nTimeBehav] time vector between (start+win(1);stop+win(2)) sampled at behav_wbin
 - behav_wbin    : [double] size of the time bin (in s) for behav_t
 - eye_x         : [nTrial x nTimeBehav] eye x coord. (in cm) for every trial and time point
@@ -82,20 +82,20 @@ dat is a matlab struct with the following fields:
 - hand_accel    : [nTrial x nTimeBehav] hand speed (in cm/s^2) for every trial and time point
 - hand_jerk     : [nTrial x nTimeBehav] hand speed (in cm/s^3) for every trial and time point
 - saccade       : [1 x nTrial struct] saccade information for every trial
-    .nSacc      : [double] number of saccades detected in the trial
-    .tStart     : [1 x nSacc] time of saccade start (in s, rel. to start event)
-    .tEnd       : [1 x nSacc] time of saccade end (in s, rel. to start event)
-    .time       : [1 x nSacc] time of saccade (in s, rel. to start event) - by convention is the saccade end
-    .xStart     : [1 x nSacc] x position of saccade start (in cm)
-    .yStart     : [1 x nSacc] y position of saccade start (in cm)
-    .xEnd       : [1 x nSacc] x position of saccade end (in cm)
-    .yEnd       : [1 x nSacc] y position of saccade end (in cm)
-    .xDist      : [1 x nSacc] x distance of saccade (in cm)
-    .yDist      : [1 x nSacc] y distance of saccade (in cm)
-    .euclidDist : [1 x nSacc] euclidean distance of saccade (in cm)
-    .peakVel    : [1 x nSacc] peak velocity of the saccade(in cm/s)
+        - .nSacc      : [double] number of saccades detected in the trial
+        - .tStart     : [1 x nSacc] time of saccade start (in s, rel. to start event)
+        - .tEnd       : [1 x nSacc] time of saccade end (in s, rel. to start event)
+        - .time       : [1 x nSacc] time of saccade (in s, rel. to start event) - by convention is the saccade end
+        - .xStart     : [1 x nSacc] x position of saccade start (in cm)
+        - .yStart     : [1 x nSacc] y position of saccade start (in cm)
+        - .xEnd       : [1 x nSacc] x position of saccade end (in cm)
+        - .yEnd       : [1 x nSacc] y position of saccade end (in cm)
+        - .xDist      : [1 x nSacc] x distance of saccade (in cm)
+        - .yDist      : [1 x nSacc] y distance of saccade (in cm)
+        - .euclidDist : [1 x nSacc] euclidean distance of saccade (in cm)
+        - .peakVel    : [1 x nSacc] peak velocity of the saccade(in cm/s)
 
-%%% NEURAL INFO
+## NEURAL INFO
 - neural_t      : [1 x nTimeNeural] time vector between (start+win(1);stop+win(2)) sampled at neural_wbin
 - wbin          : [double] size of the time bin (in s) for neural_t
 - wkernel       : [double] std of Gaussian kernel used to smooth neural data in GPFA 
