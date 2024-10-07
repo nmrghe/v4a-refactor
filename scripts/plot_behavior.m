@@ -11,7 +11,7 @@ load(['../data/' session '/' session '_behavior.mat'])
 
 % Setup everything for saving the figures
 data.savepath = ['../figs/' session '/behavior/'];
-data.savefig = 1;
+data.savefig = 0;
 if ~exist(data.savepath, 'dir') && data.savefig
     mkdir(data.savepath)
     mkdir([data.savepath '/vectorized'])

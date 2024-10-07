@@ -27,15 +27,6 @@ function data = getAlignedBehavior(data, start_code, stop_code, win)
     end
     
     nTimes = length(start_times);
-%     switch data.fname(9:end)
-%         case 'land'
-%             nTarg = 4;
-%         case 'draw' 
-%             nTarg = 7;
-%         case 'codraw'
-%             nTarg = 7;
-%     end
-    
     % nan-pad with 50-s of data to start with
     eye_x = nan(nTimes, 50*1e3); 
     eye_y = nan(nTimes, 50*1e3); 
@@ -51,6 +42,11 @@ function data = getAlignedBehavior(data, start_code, stop_code, win)
         start = start_times(ii);
         stop = stop_times(ii);
         if ~isnan(start) && ~isnan(stop)
+            % start_rounded = floor((start*1e3))*1e-3; % include previous ms
+            % stop_rounded = ceil((stop*1e3))*1e-3; % include next ms
+            % timespan = (start_rounded+win(1)):1e-3:(stop_rounded+win(2));
+            % [~, ind2keep] = ismembertol(timespan, floor((data.behav_times*1e3))*1e-3, 0);
+            % This is the original code
             behav_time = win(1):0.001:((stop-start)+win(2));
             behav_time = behav_time(1:end-1);
             ind2keep = find(((data.behav_times-start)>win(1)).*((data.behav_times-stop)<win(2)));
@@ -79,7 +75,7 @@ function data = getAlignedBehavior(data, start_code, stop_code, win)
             hand_y(ii, 1:length(ind2keep)) = (((double(data.behav_data(ind2keep, 4))+2^15)/2^16)*10)+(-5);%data.behav_data(ind2keep, 4);
             
 %             disp(ii)
-            behav_t(ii, 1:length(ind2keep)) = behav_time(1:length(ind2keep));
+            behav_t(ii, 1:length(ind2keep)) = behav_time(1:length(ind2keep));%timespan - start_rounded;%
             targoff_t(ii, :) = data.targoff_times(ii, :)-start;
             targon_t(ii, :) = data.targon_times(ii, :)-start;
             targreached_t(ii, :) = data.targreached_times(ii, :)-start;
@@ -171,7 +167,7 @@ function data = getAlignedBehavior(data, start_code, stop_code, win)
     elseif length(stop_code)>1  % if start and stop times were instead provided
         data.stop_label = 'movement';
     end
-    data.behav_win = win;
+    data.win = win;
 
 end
 

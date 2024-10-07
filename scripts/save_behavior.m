@@ -31,16 +31,17 @@ data = getTaskInfo(data);
 % Extract hand and eye information for all trials
 
 start_code = data.event_dict.targ1off; % targ1offset
-switch session(9:end)
-    case 'land'
-        stop_code = data.event_dict.trialEnd; % end of trial
-    case 'draw'
-        stop_code = data.event_dict.rew; % reward
-    case 'codraw'
-        stop_code = data.event_dict.rew; % reward
-end
-win_RT = [-0.2, 0];
-data = getAlignedBehavior(data, start_code, stop_code, win_RT);
+stop_code = data.event_dict.rew; % reward
+% switch session(9:end)
+%     case 'land'
+%         stop_code = data.event_dict.rew; % reward  trialEnd; % end of trial
+%     case 'draw'
+%         stop_code = data.event_dict.rew; % reward
+%     case 'codraw'
+%         stop_code = data.event_dict.rew; % reward
+% end
+win = [-0.2, 0];
+data = getAlignedBehavior(data, start_code, stop_code, win);
 
 % Compute reaction times
 data = getReactionTimes(data);
