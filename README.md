@@ -84,16 +84,16 @@ data is a matlab struct with the following fields:
 - saccade       : [1 x nTrial struct] saccade information for every trial
     * .nSacc      : [double] number of saccades detected in the trial
     * .tStart     : [1 x nSacc] time of saccade start (in s, rel. to start event)
-        - .tEnd       : [1 x nSacc] time of saccade end (in s, rel. to start event)
-        - .time       : [1 x nSacc] time of saccade (in s, rel. to start event) - by convention is the saccade end
-        - .xStart     : [1 x nSacc] x position of saccade start (in cm)
-        - .yStart     : [1 x nSacc] y position of saccade start (in cm)
-        - .xEnd       : [1 x nSacc] x position of saccade end (in cm)
-        - .yEnd       : [1 x nSacc] y position of saccade end (in cm)
-        - .xDist      : [1 x nSacc] x distance of saccade (in cm)
-        - .yDist      : [1 x nSacc] y distance of saccade (in cm)
-        - .euclidDist : [1 x nSacc] euclidean distance of saccade (in cm)
-        - .peakVel    : [1 x nSacc] peak velocity of the saccade(in cm/s)
+    * .tEnd       : [1 x nSacc] time of saccade end (in s, rel. to start event)
+    * .time       : [1 x nSacc] time of saccade (in s, rel. to start event) - by convention is the saccade end
+    * .xStart     : [1 x nSacc] x position of saccade start (in cm)
+    * .yStart     : [1 x nSacc] y position of saccade start (in cm)
+    * .xEnd       : [1 x nSacc] x position of saccade end (in cm)
+    * .yEnd       : [1 x nSacc] y position of saccade end (in cm)
+    * .xDist      : [1 x nSacc] x distance of saccade (in cm)
+    * .yDist      : [1 x nSacc] y distance of saccade (in cm)
+    * .euclidDist : [1 x nSacc] euclidean distance of saccade (in cm)
+    * .peakVel    : [1 x nSacc] peak velocity of the saccade(in cm/s)
 
 ## NEURAL INFO
 - neural_t      : [1 x nTimeNeural] time vector between (start+win(1);stop+win(2)) sampled at neural_wbin
