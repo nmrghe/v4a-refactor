@@ -82,8 +82,8 @@ data is a matlab struct with the following fields:
 - hand_accel    : [nTrial x nTimeBehav] hand speed (in cm/s^2) for every trial and time point
 - hand_jerk     : [nTrial x nTimeBehav] hand speed (in cm/s^3) for every trial and time point
 - saccade       : [1 x nTrial struct] saccade information for every trial
-        - .nSacc      : [double] number of saccades detected in the trial
-        - .tStart     : [1 x nSacc] time of saccade start (in s, rel. to start event)
+    * .nSacc      : [double] number of saccades detected in the trial
+    * .tStart     : [1 x nSacc] time of saccade start (in s, rel. to start event)
         - .tEnd       : [1 x nSacc] time of saccade end (in s, rel. to start event)
         - .time       : [1 x nSacc] time of saccade (in s, rel. to start event) - by convention is the saccade end
         - .xStart     : [1 x nSacc] x position of saccade start (in cm)
