@@ -1,5 +1,4 @@
-% Process data to include all relevant task information, not including RT
-% or any neural data
+% Process data to include all relevant behavioral information (no neural)
 
 % Clear workspace
 ccc;
@@ -10,8 +9,7 @@ ccc;
 % session = 'y180410-codraw';
 session = 'j210805-codraw';
 
-datapath = '../data/';
-load([datapath session '/' session '.mat'])
+load(['../data/' session '/' session '.mat'])
 
 % Identify the monkey and task name
 data.monkey = session(1);
