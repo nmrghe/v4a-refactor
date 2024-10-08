@@ -1,4 +1,4 @@
-% Process data to include all relevant neural information
+% Process data to include all relevant neural information including GPFA
 
 % Clear workspace
 ccc;
@@ -11,14 +11,14 @@ session = 'j210805-codraw';
 
 load(['../data/' session '/' session '_behavior.mat'])
 
-% Use the same window for slicing behavioral and neural data with GPFA
-% Start the GPFA window at the start of the neural window
-GPFA_win(1) = data.win(1); 
-% Since stop time is variable across trials, take the maximum to be safe
-start_times = data.event_times(find_event_index_success(data.event_dict.(data.start_label), data.event_codes, data.event_dict));
-stop_times = data.event_times(find_event_index_success(data.event_dict.(data.stop_label), data.event_codes, data.event_dict));
-max_t = max(stop_times-start_times);
-GPFA_win(2) = data.win(2) + ceil(max_t*10)/10; % round to the next decimal
+% Format the spiking data to be compatible with GPFA pipeline
+data = formatSpikeGPFA(data);
 
-% Define a unique ID (= session date) for saving GPFA results 
-runIdx = str2double(session(2:7));
+% Run GPFA to extract low-d neural factors per trial
+data = runGPFA(data);
+
+% Now keep only the parts that are of interest (eg exclude spike times)
+fields2rmv = {'count_bins', 'counts', 'counts_struc'};
+data = rmfield(data, fields2rmv);
+
+save(['../data/' session '/' session '_gpfa'], 'data')

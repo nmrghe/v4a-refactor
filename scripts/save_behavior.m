@@ -40,7 +40,7 @@ stop_code = data.event_dict.rew; % reward
 %     case 'codraw'
 %         stop_code = data.event_dict.rew; % reward
 % end
-win = [-0.2, 0];
+win = [-0.2, 0.2];
 data = getAlignedBehavior(data, start_code, stop_code, win);
 
 % Compute reaction times
