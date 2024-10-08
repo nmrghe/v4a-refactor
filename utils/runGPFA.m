@@ -9,17 +9,17 @@ function data = runGPFA( data )
 % careful because GPFA sort the trials in a random order so need to keep
 % track of trial ID for correspondance
 
-    % Check how many dataset (e.g., recording arrays)
-    arrays = fieldnames(data.spike_clust);
-    nArray = length(arrays); 
+    % Check how many simultaneous recordings (e.g., from different cerebus)
+    recordings = fieldnames(data.spike_clust);
+    nRec = length(recordings); 
 
-    for iArray = 1:nArray % for each dataset
+    for iRec = 1:nRec % for each dataset
         
-        array = arrays(iArray);
-        dat = data.counts_struc.(array{:});
+        rec = recordings(iRec);
+        dat = data.counts_struc.(rec{:});
 
         % Define a unique ID (= session date + array) for saving GPFA results 
-        runIdx = [data.fname '-' array{1}];
+        runIdx = [data.fname '-' rec{1}];
         
         % Select method to extract neural trajectories:
         % 'gpfa' -- Gaussian-process factor analysis
@@ -57,9 +57,9 @@ function data = runGPFA( data )
         data.neural_t = neural_t(1:end-1)';
         data.neural_wbin = result.binWidth*1e-3; % in s
         data.neural_wkernel = kernSD*1e-3; % in s
-        data.gpfa_clust2keep.(array{:}) = result.hasSpikesBool;
-        data.gpfa_loadings.(array{:}) = estParams.Corth; % save the orthonormal GPFA basis
-        data.gpfa_clust.(array{:}) = data.id_clust.(array{:})(data.gpfa_clust2keep.(array{:}));
+        data.gpfa_clust2keep.(rec{:}) = result.hasSpikesBool;
+        data.gpfa_loadings.(rec{:}) = estParams.Corth; % save the orthonormal GPFA basis
+        data.gpfa_clust.(rec{:}) = data.id_clust.(rec{:})(data.gpfa_clust2keep.(rec{:}));
         
         nTrial = data.nTrial;
         nTime = size(data.neural_t, 1);
@@ -69,7 +69,7 @@ function data = runGPFA( data )
             iTrial = seqTrain(ii).trialId;
             tensor(:, :, iTrial) = seqTrain(ii).xorth';% time x component x trial
         end
-        data.factors.(array{:}) = tensor;
+        data.factors.(rec{:}) = tensor;
 
         % % ========================================================
         % % 2) Full cross-validation to find:

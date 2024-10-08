@@ -27,21 +27,21 @@ function data = formatSpikeGPFA(data)
     trialId = (1:length(trigger_times))';
     trialId = trialId(id2keep);
 
-    % Check how many dataset (e.g., recording arrays)
-    arrays = fieldnames(data.spike_clust);
-    nArray = length(arrays); 
+    % Check how many simultaneous recordings (e.g., from different cerebus)
+    data.recordings = fieldnames(data.spike_clust);
+    data.nRec = length(data.recordings); 
 
-    for iArray = 1:nArray % for each dataset
+    for iRec = 1:data.nRec  % for each dataset
         
-        array = arrays(iArray);
+        rec = data.recordings(iRec);
         % get the list of unique cluster ID which have at least one spike
-        unique_clust = unique(double(data.spike_clust.(array{:})));
+        unique_clust = unique(double(data.spike_clust.(rec{:})));
         nClust = length(unique_clust);
         
         for iClust = 1:nClust % for each sorted cluster
             idClust(iClust, 1) = unique_clust(iClust);
             [~, bins, ~, ~, ~, ba] = ...
-                psthAndBA(data.spike_times.(array{:})(double(data.spike_clust.(array{:}))==idClust(iClust)), ...
+                psthAndBA(data.spike_times.(rec{:})(double(data.spike_clust.(rec{:}))==idClust(iClust)), ...
                 trigger_times(id2keep), win_GPFA, wbin);
             counts(:, :, iClust) = ba; % trial x time x neuron
         end
@@ -51,10 +51,10 @@ function data = formatSpikeGPFA(data)
             counts_struc(iTrial).spikes = squeeze(counts(iTrial, :, :))';
         end
 
-        data.id_clust.(array{:}) = idClust;
-        data.count_bins.(array{:}) = bins';
-        data.spike_counts.(array{:}) = permute(counts, [2 3 1]);
-        data.counts_struc.(array{:}) = counts_struc;
+        data.id_clust.(rec{:}) = idClust;
+        data.count_bins.(rec{:}) = bins';
+        data.spike_counts.(rec{:}) = permute(counts, [2 3 1]);
+        data.counts_struc.(rec{:}) = counts_struc;
 
     end
     

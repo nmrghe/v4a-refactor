@@ -100,14 +100,23 @@ data is a matlab struct with the following fields:
 - neural_t      : [nTimeNeural x 1] time vector between (start+win(1);stop+win(2)) sampled at neural_wbin
 - neural_wbin   : [double] size of the time bin (in s) for neural_t
 - neural_wkernel: [double] std of Gaussian kernel used to smooth neural data in GPFA 
-- ch            : [nCluster x 3] sorted cluster number | associated channel | associated array 
-- ch_map        : [nArray x nChPerArray] for multi-array dataset only, identified which channels is on which array
-(convention: for V4A data, array 1=V1, 2=V2, 3=DP, 4=7a) 
-- id_clust      : [nUnit x 1] cluster number associated with units that had at least 1 spike in the entire session
-- gpfa_clust2keep : [nUnit x 1] boolean indicating if the unit was kept for GPFA (only those that had at least 1 spike in the trial period of interest)
-- gpfa_clust    : [nNeuron x 1] cluster number associated with neurons kept by GPFA
-- gpfa_loadings : [nNeuron x nFactor] orthonormal basis mapping factors to neurons kept by GPFA
-- factors       : [nTimeNeural x nFactor x nTrial] smooth GPFA factors for every trial
-- spike_counts  : [nMs x nNeuron x nTrial] spike counts binned at 1-ms resolution 
+- recordings    : [nRec x 1] name of each recording (e.g., one per cerebus)
+- nRec          : [double] number of simultaneous recordings
+- ch            : [nCluster x 3] for each recording : sorted cluster number | associated channel | associated array
+- ch_map        : [nArray x nChPerArray] for multi-array recordings only, identified which channels is on which array
+(convention: for V4A data, there are 2 recordings: .m and .v - for .m only 1 array, for .v 4 arrays: 1=V1, 2=V2, 3=DP, 4=7a) 
+- id_clust      : [nUnit x 1] for each recording : cluster number associated with units that had at least 1 spike in the entire session
+- gpfa_clust2keep : [nUnit x 1] for each recording : boolean indicating if the unit was kept for GPFA (only those that had at least 1 spike in the trial period of interest)
+- gpfa_clust    : [nNeuron x 1] for each recording : cluster number associated with neurons kept by GPFA
+- gpfa_loadings : [nNeuron x nFactor] for each recording : orthonormal basis mapping factors to neurons kept by GPFA
+- factors       : [nTimeNeural x nFactor x nTrial] for each recording : smooth GPFA factors for every trial
+- spike_counts  : [nMs x nNeuron x nTrial] for each recording : spike counts binned at 1-ms resolution 
 
-
+- state_prep    : [nTrial x nFactor] preparatory state for every trial in full factor space
+- avg_state_prep: [nCond x nFactor] averaged prep state for every condition in full factor space  
+- mean_prep     : [1 x nFactor] grand mean across conditions of prep states in the full factor space
+- coeff_prep    : [nFactor x nPC] loading matrix mapping factors onto PCs
+- coeff2D_prep  : [nFactor x 2] reduced loading matrix including only 2 PCs
+- proj2D_avg_state_prep     : [nCond x 2] projection of average prep state in 2D PC space
+- proj2D_state_prep         : [nTrial x 2] projection of single-trial state in 2D PC space
+- proj2D_singletrial_state  : [nTimeNeural x 2 x nTrial] projection of single trial factors in 2D PC space

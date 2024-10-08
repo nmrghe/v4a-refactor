@@ -21,4 +21,23 @@ data = runGPFA(data);
 fields2rmv = {'counts_struc'}; % 'count_bins', 'counts', 
 data = rmfield(data, fields2rmv);
 
+% Define the prep subspace at movement onset and project the data onto it
+data = getPrepSubspace(data); 
+
+% Compute the neural and behavioral states aligned to each target onset
+data = getStateAlignedPerTarg(data);
+
+% Identify time points where the neural trajectory makes sharp turns
+data = getNeuralTurns(data);
+
+% Compute the initial conditions defined by the main neural turn 
+data = getInitialConditions(data);
+
+% Define the IC manifold 
+data = getManifold(data);
+
+% % Compute the dimensionality of the dataset based on participation ratio
+% % TBD
+% data = getDimensionality(data);
+
 save(['../data/' session '/' session '_gpfa'], 'data')
