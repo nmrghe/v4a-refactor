@@ -34,6 +34,7 @@ function data = formatSpikeGPFA(data)
     for iArray = 1:nArray % for each dataset
         
         array = arrays(iArray);
+        % get the list of unique cluster ID which have at least one spike
         unique_clust = unique(double(data.spike_clust.(array{:})));
         nClust = length(unique_clust);
         
@@ -50,9 +51,9 @@ function data = formatSpikeGPFA(data)
             counts_struc(iTrial).spikes = squeeze(counts(iTrial, :, :))';
         end
 
-        data.idClust.(array{:}) = idClust;
-        data.count_bins.(array{:}) = bins;
-        data.counts.(array{:}) = counts;
+        data.id_clust.(array{:}) = idClust;
+        data.count_bins.(array{:}) = bins';
+        data.spike_counts.(array{:}) = permute(counts, [2 3 1]);
         data.counts_struc.(array{:}) = counts_struc;
 
     end

@@ -45,6 +45,7 @@ data is a matlab struct with the following fields:
 ## TRIAL INFO
 - nMove         : [double] number of constrained movements per trial
 - nReach        : [double] number of target-to-target hand reaches per trial
+- attempts      : [nTrial x 1] number of attempts per trial including the final successful attempt
 - target_seq  	: [nTrial x nReach+1] list of target NUMBER in the order they were reached in the trial (but they could be presented together)
 - targon_times  : [nTrial x nReach+1] time of target on events (in s, rel. to session start) 
 - targoff_times : [nTrial x nReach+1] time of target off events (in s, rel. to session start) 
@@ -96,13 +97,17 @@ data is a matlab struct with the following fields:
     * .peakVel    : [1 x nSacc] peak velocity of the saccade(in cm/s)
 
 ## NEURAL INFO
-- neural_t      : [1 x nTimeNeural] time vector between (start+win(1);stop+win(2)) sampled at neural_wbin
-- wbin          : [double] size of the time bin (in s) for neural_t
-- wkernel       : [double] std of Gaussian kernel used to smooth neural data in GPFA 
-- id_clust      : [nNeuron x 1] 
-- ch            : contains two fields .m and .v resp. for motor and visual areas
-- ch_map        :
-- rates         : [nTimeNeural x nNeuron]
-- factors       : [nTimeNeural x nFactors x nTrial]
+- neural_t      : [nTimeNeural x 1] time vector between (start+win(1);stop+win(2)) sampled at neural_wbin
+- neural_wbin   : [double] size of the time bin (in s) for neural_t
+- neural_wkernel: [double] std of Gaussian kernel used to smooth neural data in GPFA 
+- ch            : [nCluster x 3] sorted cluster number | associated channel | associated array 
+- ch_map        : [nArray x nChPerArray] for multi-array dataset only, identified which channels is on which array
+(convention: for V4A data, array 1=V1, 2=V2, 3=DP, 4=7a) 
+- id_clust      : [nUnit x 1] cluster number associated with units that had at least 1 spike in the entire session
+- gpfa_clust2keep : [nUnit x 1] boolean indicating if the unit was kept for GPFA (only those that had at least 1 spike in the trial period of interest)
+- gpfa_clust    : [nNeuron x 1] cluster number associated with neurons kept by GPFA
+- gpfa_loadings : [nNeuron x nFactor] orthonormal basis mapping factors to neurons kept by GPFA
+- factors       : [nTimeNeural x nFactor x nTrial] smooth GPFA factors for every trial
+- spike_counts  : [nMs x nNeuron x nTrial] spike counts binned at 1-ms resolution 
 
 

@@ -18,7 +18,7 @@ data = formatSpikeGPFA(data);
 data = runGPFA(data);
 
 % Now keep only the parts that are of interest (eg exclude spike times)
-fields2rmv = {'count_bins', 'counts', 'counts_struc'};
+fields2rmv = {'counts_struc'}; % 'count_bins', 'counts', 
 data = rmfield(data, fields2rmv);
 
 save(['../data/' session '/' session '_gpfa'], 'data')

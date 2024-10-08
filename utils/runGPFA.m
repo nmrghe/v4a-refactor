@@ -57,6 +57,9 @@ function data = runGPFA( data )
         data.neural_t = neural_t(1:end-1)';
         data.neural_wbin = result.binWidth*1e-3; % in s
         data.neural_wkernel = kernSD*1e-3; % in s
+        data.gpfa_clust2keep.(array{:}) = result.hasSpikesBool;
+        data.gpfa_loadings.(array{:}) = estParams.Corth; % save the orthonormal GPFA basis
+        data.gpfa_clust.(array{:}) = data.id_clust.(array{:})(data.gpfa_clust2keep.(array{:}));
         
         nTrial = data.nTrial;
         nTime = size(data.neural_t, 1);
@@ -66,7 +69,7 @@ function data = runGPFA( data )
             iTrial = seqTrain(ii).trialId;
             tensor(:, :, iTrial) = seqTrain(ii).xorth';% time x component x trial
         end
-        data.tensor.(array{:}) = tensor;
+        data.factors.(array{:}) = tensor;
 
         % % ========================================================
         % % 2) Full cross-validation to find:
