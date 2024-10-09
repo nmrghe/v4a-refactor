@@ -4,40 +4,51 @@
 ccc;
 
 % Load session of interest
-% session = 'j210702-land';
-% session = 'y180911-land';
-% session = 'y180410-codraw';
-session = 'j210805-codraw';
+sessions = ...
+    {...
+    'j210702-land'
+    'y180911-land'
+    'y180410-codraw'
+    'j210805-codraw'
+    };
 
-load(['../data/' session '/' session '_behavior.mat'])
+nSession = length(sessions);
+for iSession = 1:nSession
+    
+    session = sessions{iSession};
+    load(['../data/' session '/' session '_behavior.mat'])
+    
+    % Format the spiking data to be compatible with GPFA pipeline
+    data = formatSpikeGPFA(data);
+    
+    % Run GPFA to extract low-d neural factors per trial
+    data = runGPFA(data);
+    
+    % Now keep only the parts that are of interest (eg exclude spike times)
+    fields2rmv = {'counts_struc'}; % 'count_bins', 'counts', 
+    data = rmfield(data, fields2rmv);
+    
+    % Define the prep subspace at movement onset and project the data onto it
+    data = getPrepSubspace(data); 
+    
+    % Compute the neural and behavioral states aligned to each target onset
+    data = getStateAlignedPerTarg(data);
+    
+    % Identify time points where the neural trajectory makes sharp turns
+    data = getNeuralTurns(data);
+    
+    % Compute the initial conditions defined by the main neural turn 
+    data = getInitialConditions(data);
+    
+    % Define the IC manifold 
+    data = getManifold(data);
+    
+    % % Compute the dimensionality of the dataset based on participation ratio
+    % % TBD
+    % data = getDimensionality(data);
+    
+    save(['../data/' session '/' session '_gpfa'], 'data')
 
-% Format the spiking data to be compatible with GPFA pipeline
-data = formatSpikeGPFA(data);
+end
 
-% Run GPFA to extract low-d neural factors per trial
-data = runGPFA(data);
-
-% Now keep only the parts that are of interest (eg exclude spike times)
-fields2rmv = {'counts_struc'}; % 'count_bins', 'counts', 
-data = rmfield(data, fields2rmv);
-
-% Define the prep subspace at movement onset and project the data onto it
-data = getPrepSubspace(data); 
-
-% Compute the neural and behavioral states aligned to each target onset
-data = getStateAlignedPerTarg(data);
-
-% Identify time points where the neural trajectory makes sharp turns
-data = getNeuralTurns(data);
-
-% Compute the initial conditions defined by the main neural turn 
-data = getInitialConditions(data);
-
-% Define the IC manifold 
-data = getManifold(data);
-
-% % Compute the dimensionality of the dataset based on participation ratio
-% % TBD
-% data = getDimensionality(data);
-
-save(['../data/' session '/' session '_gpfa'], 'data')
+disp('Done.')
