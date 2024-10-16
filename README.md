@@ -120,3 +120,17 @@ data is a matlab struct with the following fields:
 - proj2D_avg_state_prep     : [nCond x 2] projection of average prep state in 2D PC space
 - proj2D_state_prep         : [nTrial x 2] projection of single-trial state in 2D PC space
 - proj2D_singletrial_state  : [nTimeNeural x 2 x nTrial] projection of single trial factors in 2D PC space
+
+- psth_perTarg_win          : [1 x 2] offsets in s relative to target or movement onset
+- psth_perTarg_t            : [1 x nTime] time vector for psth aligned target or movement onset
+- psth_perTarg              : {nMove}[nTime x nUnit x nCond] smoothed condition-specific trial-averaged psth aligned to all targ/move onsets
+- psth_perTarg_bootstrap    : {nMove}{nCond}[nTime x nUnit x nBootstrap] bootstrapped psth aligned to all targ/move onsets
+- psth_perTarg_lowCI        : {nMove}[nTime x nUnit x nCond] 98% CI lower bound for psth aligned to all targ/move onsets
+- psth_perTarg_highCI       : {nMove}[nTime x nUnit x nCond] 98% CI upper bound for psth aligned to all targ/move onsets
+
+- factors_perTarg_win       : [1 x 2] offsets in s relative to target or movement onset
+- factors_perTarg_t         : [1 x nTime] time vector for factors aligned target or movement onset
+- factors_perTarg           : {nMove}[nTime x nUnit x nCond] factors aligned to all targ/move onsets
+- factors_perTarg_bootstrap : {nMove}{nCond}[nTime x nUnit x nBootstrap] bootstrapped factors aligned to all targ/move onsets 
+- factors_perTarg_lowCI     : {nMove}[nTime x nUnit x nCond] 98% CI lower bound for factors aligned to all targ/move onsets
+- factors_perTarg_highCI    : {nMove}[nTime x nUnit x nCond] 98% CI upper bound for factors aligned to all targ/move onsets
