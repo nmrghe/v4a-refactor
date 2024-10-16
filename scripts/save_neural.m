@@ -17,6 +17,9 @@ for iSession = 1:nSession
     
     session = sessions{iSession};
     load(['../data/' session '/' session '_behavior.mat'])
+
+    % Define the number of bootstraps
+    data.nBootstrap = 100;
     
     % Format the spiking data to be compatible with GPFA pipeline
     data = formatSpikeGPFA(data);
@@ -43,6 +46,18 @@ for iSession = 1:nSession
     % Define the IC manifold 
     data = getManifold(data);
     
+    % Compute rasters and PSTHs aligned to each target onset 
+    data = getRasterPSTH_perTarg(data, 'alignedTarg', [-0.2 0.8]);
+
+    % Compute rasters and PSTHs aligned to each movement onset 
+    data = getRasterPSTH_perTarg(data, 'alignedMove', [-0.5 0.5]);
+
+    % Compute factors aligned to each target onset 
+    data = getFactors_perTarg(data, 'alignedTarg', [-0.2 0.8]);
+
+    % Compute factors aligned to each movement onset 
+    data = getFactors_perTarg(data, 'alignedMove', [-0.3 0.7]);
+
     % % Compute the dimensionality of the dataset based on participation ratio
     % % TBD
     % data = getDimensionality(data);

@@ -5,41 +5,173 @@ ccc;
 
 % Load session of interest
 % session = 'j210702-land';
-session = 'y180911-land';
+% session = 'y180911-land';
 % session = 'y180410-codraw';
-% session = 'j210805-codraw';
+session = 'j210805-codraw';
 
 load(['../data/' session '/' session '_gpfa.mat'])
 
 % Setup everything for saving the figures
-data.savepath = ['../figs/' session '/neural/'];
-data.savefig = 0;
+data.savepath = ['../figs/' session '/neural/psth/'];
+data.savefig = 1;
 if ~exist(data.savepath, 'dir') && data.savefig
     mkdir(data.savepath)
     mkdir([data.savepath '/vectorized'])
 end 
 
-% Plot the organization of prep states at move onset 
-% by definition, this is the structure we do PCA on
-plotPrepStates(data)
+% % Plot the organization of prep states at move onset 
+% % by definition, this is the structure we do PCA on
+% plotPrepStates(data)
 
-% Plot the ICs with their predictions based only on center-out manifold
-manifold = data.manifold_centerout;
-filename = 'IC_perTarg_predictions_centerout';
-figtitle = 'Manifold fitted to center-out only';
-plotICperTarg(data, manifold, filename, figtitle)
+% Plot raster and psth aligned to target onsets
+alignment = 'alignedTarg'; display = 'off';
+plotRasterPSTH_perTarg(data, alignment, display);
 
-% Plot the ICs with their predictions based on manifold fitted to all
-manifold = data.manifold;
-filename = 'IC_perTarg_predictions';
-figtitle = 'Manifold fitted to all targets';
-plotICperTarg(data, manifold, filename, figtitle)
+% Plot raster and psth aligned to movement onsets
+alignment = 'alignedMove'; display = 'off';
+plotRasterPSTH_perTarg(data, alignment, display);
 
-% % Plot the set of initial conditions along with the fitted manifold
-% plotICmanifold(data)
+% Plot factors aligned to target onsets
+alignment = 'alignedTarg'; display = 'off';
+plotFactors_perTarg(data, alignment, display);
 
+% Plot factors aligned to movement onsets
+alignment = 'alignedMove'; display = 'off';
+plotFactors_perTarg(data, alignment, display);
 
 %% Plotting functions
+
+function plotFactors_perTarg(data, alignment, display)
+
+    for iRec = 1:data.nRec
+        rec = data.recordings(iRec);
+
+        for iFactor = 1:size(data.factors.(rec{:}), 2)
+            f = fig_fullscreen;
+            f.Visible = display;
+            ax = gobjects(data.nMove,1);
+            for iMove = 1:data.nMove
+                ax(iMove) = subplot(2, data.nMove, iMove);%subplot(2, 3, 1+iMove)%
+                for iCond = 1:data.nCond
+                    plot(data.factors_perTarg_t.(alignment), nanmean(data.factors_perTarg_bootstrap.(rec{:}).(alignment){iMove}{iCond}(:, iFactor, :), 3), ...
+                        '-', 'Color', data.cmap(iCond, :))
+                    hold on
+                    ciplot(data.factors_perTarg_lowCI.(rec{:}).(alignment){iMove}(:, iFactor, iCond), ...
+                        data.factors_perTarg_highCI.(rec{:}).(alignment){iMove}(:, iFactor, iCond), ...
+                        data.factors_perTarg_t.(alignment), ...
+                        data.cmap(iCond, :))
+                    hold on
+
+                end
+                xlabel(['Time from ' alignment(8:end) ' onset (s)'])
+                ylabel('Activity (a.u.)')
+                axis(ax(iMove), 'tickaligned');
+                xlim([data.factors_perTarg_win.(alignment)(1) data.factors_perTarg_win.(alignment)(2)])
+                title(['Target ' num2str(iMove)])
+                fixTicks
+
+            end
+            linkaxes(ax, 'y')
+
+            subtitle(['Factor ' num2str(iFactor)]);
+            fixTicks
+            annotation('textbox', [0,0,1,1], 'string', data.fname, 'LineStyle', 'none');
+
+            tightfig;
+            % save figure as
+            % save the plots as one single pdf file
+            filename = [ 'factors_' rec{:} '_' alignment];
+            if data.savefig && iFactor==1
+                exportgraphics(gcf, [data.savepath filename '.pdf'])
+                set(gcf, 'renderer', 'Painters')
+                exportgraphics(gcf, [data.savepath 'vectorized/' filename '.pdf'])
+            elseif data.savefig && iFactor>1
+                exportgraphics(gcf, [data.savepath filename '.pdf'], 'Append', true)
+                set(gcf, 'renderer', 'Painters')
+                exportgraphics(gcf, [data.savepath 'vectorized/' filename '.pdf'], 'Append', true)
+            end
+
+            close(f)
+
+            disp(['Saved factor #' num2str(iFactor)])
+
+        end
+
+    end
+
+    disp('Done.')
+
+end
+
+function plotRasterPSTH_perTarg(data, alignment, display)
+
+    for iRec = 1:data.nRec
+        rec = data.recordings(iRec);
+
+        for iClust = 1:length(data.id_clust.(rec{:}))
+            f = fig_fullscreen;
+            f.Visible = display;
+            ax = gobjects(data.nMove,1);
+            for iMove = 1:data.nMove
+                ax(iMove) = subplot(2, data.nMove, iMove);%subplot(2, 3, 1+iMove)%
+                for iCond = 1:data.nCond
+                    plot(data.psth_perTarg_t.(alignment), nanmean(data.psth_perTarg_bootstrap.(rec{:}).(alignment){iMove}{iCond}(:, iClust, :), 3), ...
+                        '-', 'Color', data.cmap(iCond, :))
+                    hold on
+                    ciplot(data.psth_perTarg_lowCI.(rec{:}).(alignment){iMove}(:, iClust, iCond), ...
+                        data.psth_perTarg_highCI.(rec{:}).(alignment){iMove}(:, iClust, iCond), ...
+                        data.psth_perTarg_t.(alignment), ...
+                        data.cmap(iCond, :))
+                    hold on
+
+                end
+                xlabel(['Time from ' alignment(8:end) ' onset (s)'])
+                ylabel('Firing rate (spk/s)')
+                axis(ax(iMove), 'tickaligned');
+                xlim([data.psth_perTarg_win.(alignment)(1) data.psth_perTarg_win.(alignment)(2)])
+                title(['Target ' num2str(iMove)])
+                fixTicks
+
+                subplot(2, data.nMove, data.nMove+iMove)%subplot(2, 3, 1+3+iMove)%
+                plot(data.rasterX_perTarg.(rec{:}).(alignment){iMove}{iClust}, ...
+                    data.rasterY_perTarg.(rec{:}).(alignment){iMove}{iClust}, 'k.', 'markersize', 2)
+                xlabel(['Time from ' alignment(8:end) ' onset (s)'])
+                ylabel('Trial #')
+                axis([data.psth_perTarg_win.(alignment)(1) data.psth_perTarg_win.(alignment)(2) ...
+                        0 data.nTrial+1])
+                fixTicks
+            end
+            linkaxes(ax, 'y')
+
+            subtitle(['Cluster ' num2str(data.id_clust.(rec{:})(iClust))]);
+            fixTicks
+            annotation('textbox', [0,0,1,1], 'string', data.fname, 'LineStyle', 'none');
+
+            tightfig;
+            % save figure as
+            % save the plots as one single pdf file
+            filename = ['psth_raster_' rec{:} '_' alignment];
+            if data.savefig && iClust==1
+                exportgraphics(gcf, [data.savepath filename '.pdf'])
+                set(gcf, 'renderer', 'Painters')
+                exportgraphics(gcf, [data.savepath 'vectorized/' filename '.pdf'])
+            elseif data.savefig && iClust>1
+                exportgraphics(gcf, [data.savepath filename '.pdf'], 'Append', true)
+                set(gcf, 'renderer', 'Painters')
+                exportgraphics(gcf, [data.savepath 'vectorized/' filename '.pdf'], 'Append', true)
+            end
+
+            close(f)
+
+            disp(['Saved neuron #' num2str(iClust)])
+
+        end
+
+    end
+
+    disp('Done.')
+
+end
 
 function plotPrepStates(data)
     

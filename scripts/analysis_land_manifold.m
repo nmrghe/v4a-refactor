@@ -4,14 +4,14 @@
 ccc;
 
 % Load session of interest
-% session = 'j210702-land';
-session = 'y180911-land';
+session = 'j210702-land';
+% session = 'y180911-land';
 
 load(['../data/' session '/' session '_gpfa.mat'])
 
 % Setup everything for saving the figures
 data.savepath = ['../figs/' session '/neural/manifold/'];
-data.savefig = 1;
+data.savefig = 0;
 if ~exist(data.savepath, 'dir') && data.savefig
     mkdir(data.savepath)
     mkdir([data.savepath '/vectorized'])

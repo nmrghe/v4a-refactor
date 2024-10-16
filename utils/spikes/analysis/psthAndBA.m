@@ -1,5 +1,3 @@
-
-
 function [psth, bins, rasterX, rasterY, spikeCounts, binnedArray] = psthAndBA(spikeTimes, eventTimes, window, psthBinSize)
 % function [psth, bins, rasterX, rasterY, spikeCounts, binnedArray] = psthAndBA(spikeTimes, eventTimes, window, psthBinSize)
 %
@@ -16,6 +14,9 @@ function [psth, bins, rasterX, rasterY, spikeCounts, binnedArray] = psthAndBA(sp
 % - rasters can be plotted with plot(rasterX, rasterY);
 % - spikeCounts is nEvents x 1, where each entry is the number of spikes
 % that occurred within the window around that event. 
+% 
+% BE CAREFUL: if eventTimes is NAN there is an issue ! because eventTimes
+% are sorted on line 2 so all NaNs are placed at the end...
 
 spikeTimes = spikeTimes(:);
 eventTimes = sort(eventTimes(:));
