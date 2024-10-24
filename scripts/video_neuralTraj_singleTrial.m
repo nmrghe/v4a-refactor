@@ -5,8 +5,8 @@
 ccc;
 
 % Load session of interest
-session = 'j210702-land';
-% session = 'y180911-land';
+% session = 'j210702-land';
+session = 'y180911-land';
 % session = 'y180410-codraw';
 % session = 'j210805-codraw';
 
@@ -25,7 +25,7 @@ alpha_val = 0.5; % value for transparency
 
 nFramePerSec = 10; % 12*20 ~250 ms per frame (sec)
 
-trials = 1;%data.nTrial;
+trials = 1:10;%data.nTrial;
 
 iFrame = 1;
 for iTrial = trials
@@ -266,7 +266,7 @@ end
 
 if data.savefig
     % create the video writer with 1 fps
-    writerObj = VideoWriter([data.savepath 'video_neuralTraj_prepSubspace_singleTrial.avi']);
+    writerObj = VideoWriter([data.savepath 'video_neuralTraj_prepSubspace_trial_' num2str(trials(1)) 'to' num2str(trials(end)) '.avi']);
     writerObj.FrameRate = nFramePerSec;
     % set the seconds per image
     % open the video writer

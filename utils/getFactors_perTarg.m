@@ -7,6 +7,7 @@ function data = getFactors_perTarg(data, alignment, win)
 
     for iRec = 1:data.nRec  % for each dataset
         rec = data.recordings(iRec);
+        data.nFactor.(rec{:}) = size(data.factors.(rec{:}), 2);
         
         for iMove = 1:data.nMove % for every constrained movements
             switch alignment
@@ -23,6 +24,9 @@ function data = getFactors_perTarg(data, alignment, win)
             % need to remove trials where RT was NaN, and exclude these
             % trials from below otherwise it messes up everything
             ind_notnan = find(~isnan(trigger_t));
+
+            data.factors_perTarg_perTrial.(rec{:}).(alignment){iMove} = ...
+                nan(size(data.factors_perTarg_t.(alignment), 2), data.nFactor.(rec{:}), data.nTrial);
             
             % Then trial-averaged factors 
             for iCond = 1:data.nCond % for each condition
@@ -42,6 +46,8 @@ function data = getFactors_perTarg(data, alignment, win)
                         ind_win_start_t = findIndex(win_t(1), data.neural_t);
                         ind_win_end_t = findIndex(win_t(end), data.neural_t);
                         M = cat(3, M, data.factors.(rec{:})(ind_win_start_t:ind_win_end_t, :, iTrial)); % time x factors x trials
+                        N = data.factors.(rec{:})(ind_win_start_t:ind_win_end_t, :, iTrial);
+                        data.factors_perTarg_perTrial.(rec{:}).(alignment){iMove}(:, :, iTrial) = N;
                     end
                 end
                 data.factors_perTarg.(rec{:}).(alignment){iMove}(:, :, iCond) = nanmean(M, 3); % time x factors x cond

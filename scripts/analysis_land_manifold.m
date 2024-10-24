@@ -4,48 +4,107 @@
 ccc;
 
 % Load session of interest
-session = 'j210702-land';
+% session = 'j210805-codraw'; 
+session = 'y180410-codraw';
+% session = 'j210702-land';
 % session = 'y180911-land';
 
 load(['../data/' session '/' session '_gpfa.mat'])
 
-% Setup everything for saving the figures
-data.savepath = ['../figs/' session '/neural/manifold/'];
-data.savefig = 0;
-if ~exist(data.savepath, 'dir') && data.savefig
-    mkdir(data.savepath)
-    mkdir([data.savepath '/vectorized'])
-end 
+data.savefig = 1;
 
-% Plot the ICs with their predictions based only on center-out manifold
-manifold = data.manifold_centerout;
-filename = 'IC_perTarg_predictions_centerout';
-figtitle = 'Manifold fitted to center-out only';
-plotICperTarg(data, manifold, filename, figtitle)
+% Load session of interest
+predictors = ...
+    {...
+    'target'
+    'maxVel'
+    'maxAccel'
+    };
 
-% Plot the ICs with their predictions based on manifold fitted to all
-manifold = data.manifold;
-filename = 'IC_perTarg_predictions';
-figtitle = 'Manifold fitted to ALL targets';
-plotICperTarg(data, manifold, filename, figtitle)
+nPredictor = length(predictors);
+for iPredictor = 1:nPredictor
+    data.predictor = predictors{iPredictor};
 
-% Plot the set of initial conditions along with the fitted manifold
-plotICmanifold(data)
+    % Setup everything for saving the figures
+    data.savepath = ['../figs/' session '/neural/manifold/' data.predictor '/'];
+    if ~exist(data.savepath, 'dir') && data.savefig
+        mkdir(data.savepath)
+        mkdir([data.savepath '/vectorized'])
+    end
+    
+    % temporary
+    data = getManifold(data);
+    
+    % Plot the ICs with their predictions based only on center-out manifold
+    manifold = data.manifold_centerout;
+    filename = 'IC_perTarg_predictions_centerout';
+    figtitle = 'Manifold fitted to center-out only';
+    plotICperTarg(data, manifold, filename, figtitle)
+    
+    % Plot the ICs with their predictions based on manifold fitted to all
+    manifold = data.manifold;
+    filename = 'IC_perTarg_predictions';
+    figtitle = 'Manifold fitted to ALL targets';
+    plotICperTarg(data, manifold, filename, figtitle)
+    
+    % Plot the set of initial conditions along with the fitted manifold
+    plotICmanifold(data)
+    
+    if strcmp(data.task, 'land')
+        % Compute the fitting errors between predicted and actual ICs when using
+        % the manifold based on 1) center-out, 2) all targets, 3) shuffled control
+        error_perCond{iPredictor} = plotManifoldFittingError(data);
+    end
+end
 
-% Compute the fitting errors between predicted and actual ICs when using
-% the manifold based on 1) center-out, 2) all targets, 3) shuffled control
-pval = plotManifoldFittingError(data);
+if strcmp(data.task, 'land')
+    data.error_perCond = error_perCond;
+    % Setup everything for saving the figures
+    data.savepath = ['../figs/' session '/neural/manifold/'];
+    if ~exist(data.savepath, 'dir') && data.savefig
+        mkdir(data.savepath)
+        mkdir([data.savepath '/vectorized'])
+    end
+    plotErrorAcrossPredictors(data, predictors);
+end
 
 
 %% Functions
 
-function pval = plotManifoldFittingError(data)
+function plotErrorAcrossPredictors(data, predictors)
+    
+    figure
+    for iPredictor = 1:length(predictors)
+        XX = reshape(data.error_perCond{iPredictor}(:, 2:3), [], 1);
+        bar(iPredictor, mean(XX), 'FaceColor', 'k')
+        hold on
+        errorbar(iPredictor, mean(XX), 1.96*std(XX)/sqrt(size(XX, 1)), 'r.', 'LineWidth', 1.5);%, 'CapSize', 0);
+    end
+    xticks([1 2 3]);
+    xticklabels({'target dir', 'hand dir @maxVel', 'hand dir @maxAccel'});
+    xtickangle(15)
+    hold on
+    ylabel('Residual error (a.u.)')
+    ylim([0 0.5])
+    title('Manifold fitted based target vs hand directions')
+    fixTicks
+
+    % save the plots as a pdf file
+    filename = 'manifold_fitting_handVStarget_dir';
+    if data.savefig
+        exportgraphics(gcf, [data.savepath filename '.pdf'])
+        % set(gcf, 'renderer', 'Painters')
+        % exportgraphics(gcf, [data.savepath 'vectorized/' filename '.pdf'])
+    end
+end
+
+function error_perCond = plotManifoldFittingError(data)
 % Compute the residual error after fitting the manifold by measuring the
 % distance between predicted and actual IC for each condition (excluding
 % the center-out part since it is used to compute the manifold)
      
     error = [];
-    for iMove = 2:data.nMove % esclude center-out target
+    for iMove = 1:data.nMove % exclude center-out target ??
         for iCond = 1:data.nCond
             IC = squeeze(data.IC{iMove}(iCond, :, :))'; % nBoot x 2
             reach_dir = data.polygon_dir((iMove-1)*data.nCond+iCond);
@@ -57,8 +116,10 @@ function pval = plotManifoldFittingError(data)
             error_centerout = sqrt(sum((IC-IC_predict_centerout).^2, 2));
             error_shuffled = sqrt(sum((IC-IC_shuffled).^2, 2));
             error = [error; mean(error_shuffled) mean(error_centerout) mean(error_all)];
+            error_perCond(iCond, iMove) = mean(error_all);
         end
     end
+   
     figure;
     bar(mean(error), 'FaceColor', 'k')
     xticks([1 2 3]);
@@ -136,7 +197,7 @@ function plotICperTarg(data, manifold, filename, figtitle)
             ax_lim_neural = [-1 1 -1 1];
         case 'y180410-codraw'
             ax_lim_behav = [-1.5 1.5 -1.5 1.5];
-            ax_lim_neural = [-1 1 -1 1];
+            ax_lim_neural = [-1.3 1 -0.5 0.5];
         case 'j210805-codraw'
             ax_lim_behav = [-1.5 1.5 -1.5 1.5];
             ax_lim_neural = [-0.5 0.6 -0.5 0.6];
@@ -213,7 +274,7 @@ function plotICperTarg(data, manifold, filename, figtitle)
         % scatter(data.IC_per_trial{iMove}(:, 1), data.IC_per_trial{iMove}(:, 2), 10, data.cmap2(data.reach_dir(:, iMove)+1, :), 'filled', 'MarkerFaceAlpha', 0.3)
         % hold on;
         for iCond = 1:data.nCond
-            reach_dir = mean(data.reach_dir(data.cond==iCond, iMove)); 
+            reach_dir = data.polygon_dir((iMove-1)*data.nCond+iCond);%mean(data.reach_dir(data.cond==iCond, iMove)); 
             scatter(squeeze(data.IC{iMove}(iCond, 1, :)), squeeze(data.IC{iMove}(iCond, 2, :)), 10, data.cmap2(reach_dir+1, :), 'filled', 'MarkerFaceAlpha', 0.3)
             hold on
         end
@@ -256,12 +317,11 @@ end
 
 function plotICmanifold(data)
     figure; 
-    for iMove = 1:data.nMove
-        reach_dir = data.reach_dir(:, iMove); 
-        scatter(data.IC_per_trial{iMove}(:, 1), data.IC_per_trial{iMove}(:, 2), 10, data.cmap2(reach_dir+1, :), 'filled', 'MarkerFaceAlpha', 0.3)
-        hold on
+    for iMove = 1:data.nMove        
         for iCond = 1:data.nCond
-            reach_dir = mean(data.reach_dir(data.cond==iCond, iMove)); 
+            reach_dir = data.polygon_dir((iMove-1)*data.nCond+iCond);%mean(data.reach_dir(data.cond==iCond, iMove)); 
+            scatter(data.IC_per_trial{iMove}(data.cond==iCond, 1), data.IC_per_trial{iMove}(data.cond==iCond, 2), 10, data.cmap2(reach_dir+1, :), 'filled', 'MarkerFaceAlpha', 0.3)
+            hold on
             scatter(nanmean(data.IC{iMove}(iCond, 1, :), 3), nanmean(data.IC{iMove}(iCond, 2, :), 3), 100, data.cmap2(reach_dir+1, :), 'filled')
             hold on
         end

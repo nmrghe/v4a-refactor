@@ -23,13 +23,37 @@ function data = getManifold(data)
 % directions which allows to interpolate to untested reach directions
 % Step 4: Project the transformed circle onto the convex hull of the ICs to
 % ensure the final manifold is well-behaved in neural space and "smooth"
-    
+
+    if isfield(data, 'predictor')
+        predictor = data.predictor;
+    else
+        predictor = '';
+    end
+
     % First define the behavioral manifold as a circle parameterized by the
     % reach angle
     poly_behav = []; poly_dir = [];
     for iTarg = 1:data.nMove  
-        for iCond = 1:data.nCond    
-            reach_dir = data.reach_dir(data.cond==iCond, iTarg); % reach direction corresponding to condition
+        for iCond = 1:data.nCond 
+            % Determine the behavioral direction to use
+            if strcmp(predictor, 'maxVel') || strcmp(predictor, 'maxAccel') 
+                indCond = find(data.cond==iCond);
+                hand_dir = [];
+                for iTrial = indCond'
+                    if strcmp(predictor, 'maxVel') % based on hand_dir at max vel
+                        ind_predictor = findIndex(data.maxVel_t(iTrial, iTarg), data.behav_t);
+                    elseif strcmp(predictor, 'maxAccel') % based on hand_dir at max accel
+                        ind_predictor = findIndex(data.maxAccel_t(iTrial, iTarg), data.behav_t);
+                    end
+                    if ~isnan(data.hand_dir(iTrial, ind_predictor))
+                        hand_dir = [hand_dir; data.hand_dir(iTrial, ind_predictor)];
+                    end
+                end 
+                reach_dir = floor(wrapTo360(rad2deg(circ_mean(deg2rad(hand_dir))))); % between 0 and 359
+            elseif strcmp(predictor, 'maxVel') || strcmp(predictor, 'target') || strcmp(predictor, '') 
+                % based on target dir
+                reach_dir = data.reach_dir(data.cond==iCond, iTarg); 
+            end
             poly_behav = [poly_behav; cos(deg2rad(reach_dir(1))) sin(deg2rad(reach_dir(1)))];
             poly_dir = [poly_dir; reach_dir(1)];
         end
@@ -59,51 +83,8 @@ function data = getManifold(data)
     data.polygon_behav = poly_behav;
     data.polygon_neural = poly_neural;
     data.polygon_dir = poly_dir;
-    % 
-    % % Transform a circle in hand space to fit the initial conditions and
-    % % extrapolate to all possible angles between 0 and 360°
-    % tform = fitgeotform2d(poly_behav(1:data.nCond, :), poly_neural(1:data.nCond, :), "projective");
-    % poly_behav_full = [cos(deg2rad(0:359))' sin(deg2rad(0:359))'];
-    % poly_behav_full_transformed = transformPointsForward(tform, poly_behav_full);
-    % 
-    % % Then define the convex hull including all ICs
-    % k = convhull(poly_neural(:, 1),poly_neural(:, 2));
-    % convhull_neural = [poly_neural(k, 1),poly_neural(k, 2)];
-    % 
-    % % And finally project the transformed circle onto the convex hull
-    % convhull_neural_interp = interppolygon(convhull_neural, 360);
-    % ind_on_convhull = dsearchn(convhull_neural_interp, poly_behav_full_transformed);
-    % data.manifold = convhull_neural_interp(ind_on_convhull, :);
-    % 
-    % % Redo the same but now include all the reach directions to better
-    % % estimate the manifold
-    % 
-    % % Transform a circle in hand space to fit the initial conditions and
-    % % extrapolate to all possible angles between 0 and 360°
-    % tform = fitgeotform2d(poly_behav, poly_neural, "projective");
-    % poly_behav_full = [cos(deg2rad(0:359))' sin(deg2rad(0:359))'];
-    % poly_behav_full_transformed = transformPointsForward(tform, poly_behav_full);
-    % 
-    % % Then define the convex hull including all ICs
-    % k = convhull(poly_neural(:, 1),poly_neural(:, 2));
-    % convhull_neural = [poly_neural(k, 1),poly_neural(k, 2)];
-    % 
-    % % And finally project the transformed circle onto the convex hull
-    % convhull_neural_interp = interppolygon(convhull_neural, 360);
-    % ind_on_convhull = dsearchn(convhull_neural_interp, poly_behav_full_transformed);
-    % data.manifold = convhull_neural_interp(ind_on_convhull, :);
-    % 
-    % % Store the behavioral and neural ICs across conditions
-    % data.polygon_behav = poly_behav;
-    % data.polygon_neural = poly_neural;
-    % data.polygon_dir = poly_dir;
-    % % Define the procruste transformation to find the best orientation to
-    % % match reach directions in hand space to IC in neural space for plots
-    % [~, ~, transform] = procrustes(data.polygon_neural(1:data.nCond, :), data.polygon_behav(1:data.nCond, :), 'scaling', false);
-    % data.polygon_transform_behav2neural = transform;
 
 end
-
 
 function manifold = fitManifold(poly_behav, poly_neural)
     

@@ -2,8 +2,8 @@
 ccc;
 
 % Load session of interest
-session = 'j210702-land';
-% session = 'y180911-land';
+% session = 'j210702-land';
+session = 'y180911-land';
 % session = 'y180410-codraw';
 % session = 'j210805-codraw';
 
@@ -35,7 +35,18 @@ plotHandTraj2D_perCond(data)
 % Plot hand 2D trajectory for all trials separately
 plotHandTraj2D_perTrial(data)
 
+% % Plot eye position heatmap across all trials
+% plotEyeHeatmap(data)
+
 %% Plotting functions
+
+function plotEyeHeatmap(data)
+% TO be finished
+    
+    [N, Ex, Ey] = histcounts2(data.eye_x(:, :), data.eye_y(:, :), -20:0.1:20, -20:0.1:20);
+    figure;
+    imagesc(Ex, Ey, N');
+end
 
 function plotHandVelAccel(data, showFig)
     

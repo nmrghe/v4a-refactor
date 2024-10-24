@@ -58,9 +58,11 @@ for iSession = 1:nSession
     % Compute factors aligned to each movement onset 
     data = getFactors_perTarg(data, 'alignedMove', [-0.3 0.7]);
 
-    % % Compute the dimensionality of the dataset based on participation ratio
-    % % TBD
-    % data = getDimensionality(data);
+    % Compute the participation ratio of dynamics aligned to Targ onset
+    data = getParticipationRatio(data, 'alignedTarg');
+
+    % Compute the participation ratio of dynamics aligned to Move onset
+    data = getParticipationRatio(data, 'alignedMove');
     
     save(['../data/' session '/' session '_gpfa'], 'data')
 
