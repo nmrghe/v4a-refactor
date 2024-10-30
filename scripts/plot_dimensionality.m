@@ -1,32 +1,45 @@
+% Plot the dimensionality of the data
+
 % Clear workspace
 ccc;
 
 % Load session of interest
-% session = 'j210702-land';
-% session = 'y180911-land';
-% session = 'y180410-codraw';
-session = 'j210805-codraw';
+sessions = ...
+    {...
+    'j210702-land'
+    'y180911-land'
+    'y180410-codraw'
+    'j210805-codraw'
+    };
 
-load(['../data/' session '/' session '_gpfa.mat'])
+savefig = 1;
 
-% Setup everything for saving the figures
-data.savepath = ['../figs/' session '/neural/dimensionality/'];
-data.savefig = 1;
-if ~exist(data.savepath, 'dir') && data.savefig
-    mkdir(data.savepath)
-    mkdir([data.savepath '/vectorized'])
-end 
+nSession = length(sessions);
+for iSession = 1:nSession
+    
+    session = sessions{iSession};
+    load(['../data/' session '/' session '_gpfa.mat'])
 
-% Plot participation ratio
-plotPaticipationRatio(data)
+    % Setup everything for saving the figures
+    data.savepath = ['../figs/' session '/neural/dimensionality/'];
+    data.savefig = savefig;
+    if ~exist(data.savepath, 'dir') && data.savefig
+        mkdir(data.savepath)
+        mkdir([data.savepath '/vectorized'])
+    end 
+    
+    % Plot participation ratio
+    plotPaticipationRatio(data)
+    
+    % Plot variance explained by all top PCs
+    nPCs_max = 10;
+    plotVarExplained(data, nPCs_max)
+    
+    % Plot variance explained by top n PCs
+    nPCs = 2;
+    plotVarExplained_nPCs(data, nPCs)
 
-% Plot variance explained by all top PCs
-nPCs_max = 10;
-plotVarExplained(data, nPCs_max)
-
-% Plot variance explained by top n PCs
-nPCs = 2;
-plotVarExplained_nPCs(data, nPCs)
+end
 
 
 %% Plotting functions

@@ -2,9 +2,10 @@ function data = getReactionTimes(data)
 % This function computes the reactions times around target onset
 % For each point-to-point reaching movement 
 
+
     % Version 4 - try to do use trough instead of changepts for min vel
     for iTrial = 1:data.nTrial
-        
+
         buffer_preGo = 0.1;%0.1; % in sec
         buffer_postReached = 0; % in sec
         for iMove = 1:data.nMove % for each movement
@@ -18,7 +19,7 @@ function data = getReactionTimes(data)
             % Find the time of max velocity, and max accel preceding it
             [~, ind_vel_max] = max(data.hand_vel(iTrial, ind_t_start:ind_t_stop));
             [~, ind_accel_max] = max(data.hand_accel(iTrial, ind_t_start:(ind_t_start+ind_vel_max-1)));
-         
+
             % % Search for the last acceleration zero-crossing prior to the
             % % detected time of max accel
             % if ~isempty(ind_accel_max) && ind_accel_max>2
@@ -43,30 +44,59 @@ function data = getReactionTimes(data)
             % end
             % 
             % if isnan(data.RT(iTrial, iMove))
-                % Search the last trough preceding each major peak, but with a 
-                % minimum duration between trough and peak (150 ms)
-                if ind_vel_max>2
-                    [~, ind_troughs] = findpeaks(-data.hand_vel(iTrial, ind_t_start+(0:ind_vel_max)));
-                    thresh = 160; % ms
-                    ind_prec_peak = find(ind_vel_max-ind_troughs > thresh, 1, 'last');
-                    if ~isempty(ind_prec_peak)
-                        ind_trough_prec_peak = ind_troughs(ind_prec_peak);
-                        data.RT(iTrial, iMove) = data.behav_t(ind_t_start+ind_trough_prec_peak-1) - t_targon;
-                        data.move_t(iTrial, iMove) = data.behav_t(ind_t_start+ind_trough_prec_peak-1);
-                        data.maxVel_t(iTrial, iMove) = data.behav_t(ind_t_start+ind_vel_max-1);
-                        data.maxAccel_t(iTrial, iMove) = data.behav_t(ind_t_start+ind_accel_max-1);
+                option=2; % before max_accel
+                if option==1 % look before max_vel
+                    % Search the last velocity trough preceding each major velocitiy peak, but with a 
+                    % minimum duration between trough and peak (150 ms)
+                    if ind_vel_max>2
+                        [~, ind_troughs] = findpeaks(-data.hand_vel(iTrial, ind_t_start+(0:ind_vel_max)));
+                        thresh = 160; % ms
+                        ind_prec_peak = find(ind_vel_max-ind_troughs > thresh, 1, 'last');
+                        if ~isempty(ind_prec_peak)
+                            ind_trough_prec_peak = ind_troughs(ind_prec_peak);
+                            data.RT(iTrial, iMove) = data.behav_t(ind_t_start+ind_trough_prec_peak-1) - t_targon;
+                            data.move_t(iTrial, iMove) = data.behav_t(ind_t_start+ind_trough_prec_peak-1);
+                            data.maxVel_t(iTrial, iMove) = data.behav_t(ind_t_start+ind_vel_max-1);
+                            data.maxAccel_t(iTrial, iMove) = data.behav_t(ind_t_start+ind_accel_max-1);
+                        else
+                            data.RT(iTrial, iMove) = nan;
+                            data.maxVel_t(iTrial, iMove) = nan;
+                            data.move_t(iTrial, iMove) = nan;
+                            data.maxAccel_t(iTrial, iMove) = nan;
+                        end
                     else
                         data.RT(iTrial, iMove) = nan;
                         data.maxVel_t(iTrial, iMove) = nan;
                         data.move_t(iTrial, iMove) = nan;
                         data.maxAccel_t(iTrial, iMove) = nan;
                     end
-                else
-                    data.RT(iTrial, iMove) = nan;
-                    data.maxVel_t(iTrial, iMove) = nan;
-                    data.move_t(iTrial, iMove) = nan;
-                    data.maxAccel_t(iTrial, iMove) = nan;
+                elseif option==2 % look before max_accel
+                    % Search the last velocity trough preceding each major acceleration peak, but with a 
+                    % minimum duration between vel trough and accel peak (0 ms)
+                    if ind_accel_max>2
+                        [~, ind_troughs] = findpeaks(-data.hand_vel(iTrial, ind_t_start+(0:ind_accel_max)));
+                        thresh = 0; % ms
+                        ind_prec_peak = find(ind_accel_max-ind_troughs > thresh, 1, 'last');
+                        if ~isempty(ind_prec_peak)
+                            ind_trough_prec_peak = ind_troughs(ind_prec_peak);
+                            data.RT(iTrial, iMove) = data.behav_t(ind_t_start+ind_trough_prec_peak-1) - t_targon;
+                            data.move_t(iTrial, iMove) = data.behav_t(ind_t_start+ind_trough_prec_peak-1);
+                            data.maxVel_t(iTrial, iMove) = data.behav_t(ind_t_start+ind_vel_max-1);
+                            data.maxAccel_t(iTrial, iMove) = data.behav_t(ind_t_start+ind_accel_max-1);
+                        else
+                            data.RT(iTrial, iMove) = nan;
+                            data.maxVel_t(iTrial, iMove) = nan;
+                            data.move_t(iTrial, iMove) = nan;
+                            data.maxAccel_t(iTrial, iMove) = nan;
+                        end
+                    else
+                        data.RT(iTrial, iMove) = nan;
+                        data.maxVel_t(iTrial, iMove) = nan;
+                        data.move_t(iTrial, iMove) = nan;
+                        data.maxAccel_t(iTrial, iMove) = nan;
+                    end
                 end
+
             % end
         end
     end
@@ -148,6 +178,56 @@ function data = getReactionTimes(data)
     fixTicks;
 
 end
+
+% % Version 5 - replicates the old version but not great
+%     for iMove = 1:data.nMove % for each movement
+%
+%         buffer_preGo = 0.1;%0.1; % in sec
+%         buffer_postReached = 0; % in sec
+%         for iTrial = 1:data.nTrial
+%             % Use next target ON as the ref Go signal for computing RT
+%             t_targon = data.targon_t(iTrial, iMove+1);
+%             t_start = t_targon-buffer_preGo;
+%             t_targreached = data.targreached_t(iTrial, iMove+1);
+%             t_stop = t_targreached+buffer_postReached;
+%             ind_t_start = findIndex(t_start, data.behav_t);
+%             ind_t_stop = findIndex(t_stop, data.behav_t);
+%             % Find the time of max velocity, and max accel preceding it
+%             [~, ind_vel_max] = max(data.hand_vel(iTrial, ind_t_start:ind_t_stop));
+%             [~, ind_accel_max] = max(data.hand_accel(iTrial, ind_t_start + (0:(ind_vel_max-1))));
+%             data.maxVel_t(iTrial, iMove) = data.behav_t(ind_t_start+ind_vel_max-1);
+%             data.maxAccel_t(iTrial, iMove) = data.behav_t(ind_t_start+ind_accel_max-1);
+%         end
+%
+%         % then align data to max accel
+%         buffer_preAccel = 0.4; % in sec
+%         buffer_postAccel = 0.12; % in sec
+%         time_vec = -buffer_preAccel:data.behav_wbin:buffer_postAccel;
+%         vel_per_trial = nan(data.nTrial, length(time_vec));
+%         for iTrial = 1:data.nTrial
+%             t_start = data.maxAccel_t(iTrial, iMove)-buffer_preAccel;
+%             t_stop = data.maxAccel_t(iTrial, iMove)+buffer_postAccel;
+%             if t_start>=data.behav_t(1)
+%                 ind_t_start = findIndex(t_start, data.behav_t);
+%                 ind_t_stop = findIndex(t_stop, data.behav_t);
+%                 vel_per_trial(iTrial, :) = data.hand_vel(iTrial, ind_t_start:ind_t_stop);
+%             end
+%         end
+%
+%         % figure
+%         % for iCond = 1:data.nCond
+%         %     ind_changept(iCond) = findchangepts(nanmean(vel_per_trial(data.cond==iCond,:)), 'MaxNumChanges', 1, 'Statistic', 'linear');
+%         %     plot(time_vec, nanmean(vel_per_trial(data.cond==iCond,:)), 'Color', data.cmap(iCond, :));
+%         %     hold on
+%         %     plot(time_vec(ind_changept(iCond)) , nanmean(vel_per_trial(data.cond==iCond,ind_changept(iCond) )), 'o', 'color', data.cmap(iCond, :));
+%         %     hold on
+%         % end
+%         %
+%         % for iTrial = 1:data.nTrial
+%         %     data.RT(iTrial, iMove) = data.maxAccel_t(iTrial, iMove) + time_vec(ind_changept(data.cond(iTrial)));
+%         % end
+%
+%     end
 
 % % Version 1 - works but only for landing task
 % % CHECK maxVel_t should be aligned to targ1offset

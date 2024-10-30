@@ -30,6 +30,7 @@ function data = getStateAlignedPerTarg(data)
                 data.state_eye_perTarg{iMove}(ii, 2, iTrial) = data.eye_y(iTrial, ind_t_behav);
                 data.state_postRT{iMove}(ii, iTrial) = (tt>=RT);
                 data.state_preTargReached{iMove}(ii, iTrial) = (t_curr<t_targ_reached);
+                data.hand_dir_perTarg{iMove}(ii, iTrial) = data.hand_dir(iTrial, ind_t_behav);
             end
         end
     end

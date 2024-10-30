@@ -4,38 +4,49 @@
 ccc;
 
 % Load session of interest
-session = 'j210702-land';
-% session = 'y180911-land';
-% session = 'y180410-codraw';
-% session = 'j210805-codraw';
+sessions = ...
+    {...
+    'j210702-land'
+    'y180911-land'
+    'y180410-codraw'
+    'j210805-codraw'
+    };
 
-load(['../data/' session '/' session '_gpfa.mat'])
+savefig = 1;
 
-% Setup everything for saving the figures
-data.savepath = ['../figs/' session '/neural/expansion/'];
-data.savefig = 1;
-if ~exist(data.savepath, 'dir') && data.savefig
-    mkdir(data.savepath)
-    mkdir([data.savepath '/vectorized'])
-end 
+nSession = length(sessions);
+for iSession = 1:nSession
 
-% Compute the polygon area made by the 2D neural states across conditions
-% aligned to target and movement onset
-data = computeNeuralArea(data, 'alignedTarg');
-data = computeNeuralArea(data, 'alignedMove');
+    session = sessions{iSession};
+    load(['../data/' session '/' session '_gpfa.mat'])
 
-% Plot the area as a function of time aligned to all targets
-display = 'on';
-plotNeuralArea(data, display);
+    % Setup everything for saving the figures
+    data.savepath = ['../figs/' session '/neural/expansion/'];
+    data.savefig = savefig;
+    if ~exist(data.savepath, 'dir') && data.savefig
+        mkdir(data.savepath)
+        mkdir([data.savepath '/vectorized'])
+    end
 
-% Compute the amount of scaling/rotation between consecutive time points of
-% the neural trajectory
-data = computeScalingRotation(data, 'alignedTarg');
-data = computeScalingRotation(data, 'alignedMove');
+    % Compute the polygon area made by the 2D neural states across conditions
+    % aligned to target and movement onset
+    data = computeNeuralArea(data, 'alignedTarg');
+    data = computeNeuralArea(data, 'alignedMove');
 
-% Plot the scaling and rotation as a function of time
-iMove = 1;
-plotScalingRotation(data, iMove);
+    % Plot the area as a function of time aligned to all targets
+    display = 'on';
+    plotNeuralArea(data, display);
+
+    % Compute the amount of scaling/rotation between consecutive time points of
+    % the neural trajectory
+    data = computeScalingRotation(data, 'alignedTarg');
+    data = computeScalingRotation(data, 'alignedMove');
+
+    % Plot the scaling and rotation as a function of time
+    iMove = 1;
+    plotScalingRotation(data, iMove);
+
+end
 
 %% FUNCTIONS
 

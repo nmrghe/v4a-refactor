@@ -1,43 +1,54 @@
-% Plot the neural trajectories in the prep subspace
+% Plot the rasters, psths and factors aligned to target and move onsets
 
 % Clear workspace
 ccc;
 
 % Load session of interest
-% session = 'j210702-land';
-session = 'y180911-land';
-% session = 'y180410-codraw';
-% session = 'j210805-codraw';
+sessions = ...
+    {...
+    'j210702-land'
+    'y180911-land'
+    'y180410-codraw'
+    'j210805-codraw'
+    };
 
-load(['../data/' session '/' session '_gpfa.mat'])
+savefig = 1;
 
-% Setup everything for saving the figures
-data.savepath = ['../figs/' session '/neural/psth/'];
-data.savefig = 1;
-if ~exist(data.savepath, 'dir') && data.savefig
-    mkdir(data.savepath)
-    mkdir([data.savepath '/vectorized'])
-end 
+nSession = length(sessions);
+for iSession = 1:nSession
+    
+    session = sessions{iSession};
+    load(['../data/' session '/' session '_gpfa.mat'])
 
-% % Plot the organization of prep states at move onset 
-% % by definition, this is the structure we do PCA on
-% plotPrepStates(data)
+    % Setup everything for saving the figures
+    data.savepath = ['../figs/' session '/neural/psth/'];
+    data.savefig = savefig;
+    if ~exist(data.savepath, 'dir') && data.savefig
+        mkdir(data.savepath)
+        mkdir([data.savepath '/vectorized'])
+    end 
+    
+    % % Plot the organization of prep states at move onset 
+    % % by definition, this is the structure we do PCA on
+    % plotPrepStates(data)
+    
+    % % Plot raster and psth aligned to target onsets
+    % alignment = 'alignedTarg'; display = 'off';
+    % plotRasterPSTH_perTarg(data, alignment, display);
+    
+    % Plot raster and psth aligned to movement onsets
+    alignment = 'alignedMove'; display = 'off';
+    plotRasterPSTH_perTarg(data, alignment, display);
+     
+    % % Plot factors aligned to target onsets
+    % alignment = 'alignedTarg'; display = 'off';
+    % plotFactors_perTarg(data, alignment, display);
+    
+    % Plot factors aligned to movement onsets
+    alignment = 'alignedMove'; display = 'off';
+    plotFactors_perTarg(data, alignment, display);
 
-% Plot raster and psth aligned to target onsets
-alignment = 'alignedTarg'; display = 'off';
-plotRasterPSTH_perTarg(data, alignment, display);
-
-% Plot raster and psth aligned to movement onsets
-alignment = 'alignedMove'; display = 'off';
-plotRasterPSTH_perTarg(data, alignment, display);
- 
-% Plot factors aligned to target onsets
-alignment = 'alignedTarg'; display = 'off';
-plotFactors_perTarg(data, alignment, display);
-
-% Plot factors aligned to movement onsets
-alignment = 'alignedMove'; display = 'off';
-plotFactors_perTarg(data, alignment, display);
+end
 
 
 %% Plotting functions

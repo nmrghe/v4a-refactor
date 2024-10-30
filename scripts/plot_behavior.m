@@ -2,41 +2,57 @@
 ccc;
 
 % Load session of interest
-% session = 'j210702-land';
-session = 'y180911-land';
-% session = 'y180410-codraw';
-% session = 'j210805-codraw';
+sessions = ...
+    {...
+    'j210702-land'
+    'y180911-land'
+    'y180410-codraw'
+    'j210805-codraw'
+    };
 
-load(['../data/' session '/' session '_behavior.mat'])
+savefig = 0;
 
-% Setup everything for saving the figures
-data.savepath = ['../figs/' session '/behavior/'];
-data.savefig = 1;
-if ~exist(data.savepath, 'dir') && data.savefig
-    mkdir(data.savepath)
-    mkdir([data.savepath '/vectorized'])
-end 
- 
-% % Plot hand velocity and acceleration on every trial as single pdf
-% % This takes a while to run so uncomment only when needed
-% showFig = 'off';
-% plotHandVelAccel(data, showFig);
+nSession = length(sessions);
+for iSession = 1:nSession
 
-% Plot reaction time distributions
-showFig = 'on';
-plotRTdistrib(data, showFig);
+    disp(['Plotting session #' num2str(iSession) ' of ' num2str(nSession)])
 
-% % Plot hand 2D trajectory for the center-out part only
-plotHandTraj2D_centerout(data)
+    session = sessions{iSession};
+    load(['../data/' session '/' session '_behavior.mat'])
 
-% Plot hand 2D trajectory for all conditions separately
-plotHandTraj2D_perCond(data)
+    
+    % Setup everything for saving the figures
+    data.savepath = ['../figs/' session '/behavior/'];
+    data.savefig = savefig;
+    if ~exist(data.savepath, 'dir') && data.savefig
+        mkdir(data.savepath)
+        mkdir([data.savepath '/vectorized'])
+    end 
+     
+    % Plot hand velocity and acceleration on every trial as single pdf
+    % This takes a while to run so uncomment only when needed
+    showFig = 'off';
+    plotHandVelAccel(data, showFig);
+    
+    % Plot reaction time distributions
+    showFig = 'on';
+    plotRTdistrib(data, showFig);
+    
+    % % % Plot hand 2D trajectory for the center-out part only
+    % plotHandTraj2D_centerout(data)
+    % 
+    % % Plot hand 2D trajectory for all conditions separately
+    % plotHandTraj2D_perCond(data)
+    % 
+    % % Plot hand 2D trajectory for all trials separately
+    % plotHandTraj2D_perTrial(data)
+    
+    % % Plot eye position heatmap across all trials
+    % plotEyeHeatmap(data)
 
-% Plot hand 2D trajectory for all trials separately
-plotHandTraj2D_perTrial(data)
+end
 
-% % Plot eye position heatmap across all trials
-% plotEyeHeatmap(data)
+disp('Done.')
 
 %% Plotting functions
 

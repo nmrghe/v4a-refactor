@@ -4,68 +4,78 @@
 ccc;
 
 % Load session of interest
-% session = 'j210805-codraw'; 
-session = 'y180410-codraw';
-% session = 'j210702-land';
-% session = 'y180911-land';
-
-load(['../data/' session '/' session '_gpfa.mat'])
-
-data.savefig = 1;
-
-% Load session of interest
-predictors = ...
+sessions = ...
     {...
-    'target'
-    'maxVel'
-    'maxAccel'
+    'j210702-land'
+    'y180911-land'
+    'y180410-codraw'
+    'j210805-codraw'
     };
 
-nPredictor = length(predictors);
-for iPredictor = 1:nPredictor
-    data.predictor = predictors{iPredictor};
+savefig = 1;
 
-    % Setup everything for saving the figures
-    data.savepath = ['../figs/' session '/neural/manifold/' data.predictor '/'];
-    if ~exist(data.savepath, 'dir') && data.savefig
-        mkdir(data.savepath)
-        mkdir([data.savepath '/vectorized'])
+nSession = length(sessions);
+for iSession = 1:nSession
+    
+    session = sessions{iSession};
+    load(['../data/' session '/' session '_gpfa.mat'])
+
+    % Load session of interest
+    predictors = ...
+        {...
+        'target'
+        'maxVel'
+        'maxAccel'
+        };
+    
+    nPredictor = length(predictors);
+    for iPredictor = 1:nPredictor
+        data.predictor = predictors{iPredictor};
+    
+        % Setup everything for saving the figures
+        data.savepath = ['../figs/' session '/neural/manifold/' data.predictor '/'];
+        data.savefig = savefig;
+        if ~exist(data.savepath, 'dir') && data.savefig
+            mkdir(data.savepath)
+            mkdir([data.savepath '/vectorized'])
+        end
+        
+        % temporary
+        data = getManifold(data);
+        
+        % Plot the ICs with their predictions based only on center-out manifold
+        manifold = data.manifold_centerout;
+        filename = 'IC_perTarg_predictions_centerout';
+        figtitle = 'Manifold fitted to center-out only';
+        plotICperTarg(data, manifold, filename, figtitle)
+        
+        % Plot the ICs with their predictions based on manifold fitted to all
+        manifold = data.manifold;
+        filename = 'IC_perTarg_predictions';
+        figtitle = 'Manifold fitted to ALL targets';
+        plotICperTarg(data, manifold, filename, figtitle)
+        
+        % Plot the set of initial conditions along with the fitted manifold
+        plotICmanifold(data)
+        
+        if strcmp(data.task, 'land')
+            % Compute the fitting errors between predicted and actual ICs when using
+            % the manifold based on 1) center-out, 2) all targets, 3) shuffled control
+            error_perCond{iPredictor} = plotManifoldFittingError(data);
+        end
     end
-    
-    % temporary
-    data = getManifold(data);
-    
-    % Plot the ICs with their predictions based only on center-out manifold
-    manifold = data.manifold_centerout;
-    filename = 'IC_perTarg_predictions_centerout';
-    figtitle = 'Manifold fitted to center-out only';
-    plotICperTarg(data, manifold, filename, figtitle)
-    
-    % Plot the ICs with their predictions based on manifold fitted to all
-    manifold = data.manifold;
-    filename = 'IC_perTarg_predictions';
-    figtitle = 'Manifold fitted to ALL targets';
-    plotICperTarg(data, manifold, filename, figtitle)
-    
-    % Plot the set of initial conditions along with the fitted manifold
-    plotICmanifold(data)
     
     if strcmp(data.task, 'land')
-        % Compute the fitting errors between predicted and actual ICs when using
-        % the manifold based on 1) center-out, 2) all targets, 3) shuffled control
-        error_perCond{iPredictor} = plotManifoldFittingError(data);
+        data.error_perCond = error_perCond;
+        % Setup everything for saving the figures
+        data.savepath = ['../figs/' session '/neural/manifold/'];
+        if ~exist(data.savepath, 'dir') && data.savefig
+            mkdir(data.savepath)
+            mkdir([data.savepath '/vectorized'])
+        end
+        plotErrorAcrossPredictors(data, predictors);
     end
-end
 
-if strcmp(data.task, 'land')
-    data.error_perCond = error_perCond;
-    % Setup everything for saving the figures
-    data.savepath = ['../figs/' session '/neural/manifold/'];
-    if ~exist(data.savepath, 'dir') && data.savefig
-        mkdir(data.savepath)
-        mkdir([data.savepath '/vectorized'])
-    end
-    plotErrorAcrossPredictors(data, predictors);
 end
 
 

@@ -45,6 +45,9 @@ for iSession = 1:nSession
     
     % Define the IC manifold 
     data = getManifold(data);
+
+    % Project neural state onto manifold to infer instant. neural direction
+    data = getNeuralDirection(data);
     
     % Compute rasters and PSTHs aligned to each target onset 
     data = getRasterPSTH_perTarg(data, 'alignedTarg', [-0.2 0.8]);
