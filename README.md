@@ -42,7 +42,7 @@ data is a matlab struct with the following fields:
 - target_pos  	: [1 x nTarg] target position of every target
 (convention for target_pos: 1 is central target, 2 is 0° or closest to >0°, i.e., rightward, then counterclockwise)
 
-## TRIAL INFO
+## SESSION INFO
 - nMove         : [double] number of constrained movements per trial
 - nReach        : [double] number of target-to-target hand reaches per trial
 - attempts      : [nTrial x 1] number of attempts per trial including the final successful attempt
