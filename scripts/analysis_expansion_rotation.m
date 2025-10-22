@@ -48,6 +48,8 @@ for iSession = 1:nSession
 
 end
 
+disp('Done.')
+
 %% FUNCTIONS
 
 function plotNeuralArea(data, display)
@@ -60,10 +62,17 @@ function plotNeuralArea(data, display)
     for iMove = 1:data.nMove
         subplot(2, data.nMove, iMove)
         area_neural = data.area_neural_perTarg.alignedTarg{iMove};
-        plot(data.factors_perTarg_t.alignedTarg, nanmean(area_neural, 2), 'k-')
+        max_area_neural = max(nanmean(area_neural, 2));
+        plot(data.factors_perTarg_t.alignedTarg, nanmean(area_neural, 2)/max_area_neural, 'k-')
         hold on
         area_neural_sorted = sort(area_neural, 2);
-        ciplot(area_neural_sorted(:, 2), area_neural_sorted(:, end-1), data.factors_perTarg_t.alignedTarg, 'k')
+        ciplot(area_neural_sorted(:, 2)/max_area_neural, area_neural_sorted(:, end-1)/max_area_neural, data.factors_perTarg_t.alignedTarg, 'k')
+        hold on
+        xline(0, 'k--')
+        hold on
+        p = plot(nanmedian(data.RT(:, iMove)), 0.05, 'kv', 'MarkerSize', 8, 'MarkerFaceColor', 'k');
+        lgd = legend(p, 'median RT');
+        lgd.FontSize = 10;
         xlim([data.factors_perTarg_t.alignedTarg(1) data.factors_perTarg_t.alignedTarg(end)])
         xlabel('Time from Targ onset (s)')
         ylabel('Neural area (a.u.)')
@@ -72,10 +81,13 @@ function plotNeuralArea(data, display)
 
         subplot(2, data.nMove, data.nMove+iMove)
         area_neural = data.area_neural_perTarg.alignedMove{iMove};
-        plot(data.factors_perTarg_t.alignedMove, nanmean(area_neural, 2), 'k-')
+        max_area_neural = max(nanmean(area_neural, 2));
+        plot(data.factors_perTarg_t.alignedMove, nanmean(area_neural, 2)/max_area_neural, 'k-')
         hold on
         area_neural_sorted = sort(area_neural, 2);
-        ciplot(area_neural_sorted(:, 2), area_neural_sorted(:, end-1), data.factors_perTarg_t.alignedMove, 'k')
+        ciplot(area_neural_sorted(:, 2)/max_area_neural, area_neural_sorted(:, end-1)/max_area_neural, data.factors_perTarg_t.alignedMove, 'k')
+        hold on
+        xline(0, 'k--')
         xlim([data.factors_perTarg_t.alignedMove(1) data.factors_perTarg_t.alignedMove(end)])
         xlabel('Time from Move onset (s)')
         ylabel('Neural area (a.u.)')
@@ -144,21 +156,21 @@ function data = computeScalingRotation(data, alignment)
         % now compare between two consecutive time points to see if there
         % is scaling or rotation or both. Make sure to flip coordinates in
         % case the PCs have been flipped between two time bins
-        nNext = 2;
+        nNext = 4;
         for iTime = 1:(length(vec_t)-nNext) % for every time point 
             pc1_curr = pc12(:, 1, iTime); % factor x 1
             pc1_next = pc12(:, 1, iTime+nNext); % factor x 1
             pc2_curr = pc12(:, 2, iTime); % factor x 1
             pc2_next = pc12(:, 2, iTime+nNext); % factor x 1
             sign_pc1 = 1; sign_pc2 = 1;
-            if pc1_curr'*pc1_next < -0.2 % if obtuse angle, flip PC1
-                sign_pc1 = -sign_pc1;
-                disp(['Flipped PC1 at time t = ' num2str(data.factors_perTarg_t.(alignment)(iTime))])
-            end
-            if pc2_curr'*pc2_next < -0.2 % if obtuse angle, flip PC2
-                sign_pc2 = -sign_pc2;
-                disp(['Flipped PC2 at time t = ' num2str(data.factors_perTarg_t.(alignment)(iTime))])
-            end
+            % if pc1_curr'*pc1_next < -0.2 % if obtuse angle, flip PC1
+            %     sign_pc1 = -sign_pc1;
+            %     disp(['Flipped PC1 at time t = ' num2str(data.factors_perTarg_t.(alignment)(iTime))])
+            % end
+            % if pc2_curr'*pc2_next < -0.2 % if obtuse angle, flip PC2
+            %     sign_pc2 = -sign_pc2;
+            %     disp(['Flipped PC2 at time t = ' num2str(data.factors_perTarg_t.(alignment)(iTime))])
+            % end
             proj_factors_curr_t = nanmean(proj_factors{iTime}, 3); % nCond x 2
             for iBoot = 1:data.nBootstrap
                 proj_factors_next_t(:, 1) = sign_pc1*proj_factors{iTime+nNext}(:, 1, iBoot); % nCond x 1
@@ -211,64 +223,87 @@ end
 function plotScalingRotation(data, iMove)
 
     figure;%_fullscreen;
-    ax_rotation(1) = subplot(2, 2, 1);
-    rotation_neural = data.neural_rotation.alignedTarg{iMove};
-    plot(data.factors_perTarg_t.alignedTarg(1:size(rotation_neural, 1)), rad2deg(circ_mean(rotation_neural, [], 2)), 'k-')
+    
+    % ax_rotation(1) = subplot(2, 2, 1);
+    % rotation_neural = data.neural_rotation.alignedTarg{iMove};
+    % plot(data.factors_perTarg_t.alignedTarg(1:size(rotation_neural, 1)), abs(cos(circ_mean(rotation_neural, [], 2))), 'k-')
+    % hold on
+    % rotation_neural_sorted = sort(rotation_neural, 2);
+    % ciplot(abs(cos(rotation_neural_sorted(:, 2))), abs(cos(rotation_neural_sorted(:, end-1))), data.factors_perTarg_t.alignedTarg(1:size(rotation_neural, 1)), 'k')
+    % hold on
+    % plot(data.factors_perTarg_t.alignedTarg(1:size(rotation_neural, 1)), zeros(size(data.factors_perTarg_t.alignedTarg(1:size(rotation_neural, 1)))), 'r--')
+    % hold on
+    % yline(1, 'r--')
+    % axis(ax_rotation(1), 'tickaligned');
+    % xlim([data.factors_perTarg_t.alignedTarg(1)+0.1 data.factors_perTarg_t.alignedTarg(size(rotation_neural, 1))])
+    % xlabel(['Time from Targ onset (s)'])
+    % ylabel('Rotation (deg)')
+    % ylim([0.7 1.01])
+    % xlim([-0.05 0.6])
+    % title(['Aligned to Target'])
+    % fixTicks
+
+    ax_scaling(1) = subplot(2, 2, 1);
+    scaling_neural = data.neural_scaling.alignedTarg{iMove};
+    plot(data.factors_perTarg_t.alignedTarg(1:size(scaling_neural, 1)), nanmean(scaling_neural, 2), 'k-')
     hold on
-    rotation_neural_sorted = sort(rotation_neural, 2);
-    ciplot(rad2deg(rotation_neural_sorted(:, 2)), rad2deg(rotation_neural_sorted(:, end-1)), data.factors_perTarg_t.alignedTarg(1:size(rotation_neural, 1)), 'k')
+    scaling_neural_sorted = sort(scaling_neural, 2);
+    ciplot(scaling_neural_sorted(:, 2), scaling_neural_sorted(:, end-1), data.factors_perTarg_t.alignedTarg(1:size(scaling_neural, 1)), 'k')
     hold on
-    plot(data.factors_perTarg_t.alignedTarg(1:size(rotation_neural, 1)), zeros(size(data.factors_perTarg_t.alignedTarg(1:size(rotation_neural, 1)))), 'r--')
-    axis(ax_rotation(1), 'tickaligned');
-    xlim([data.factors_perTarg_t.alignedTarg(1)+0.1 data.factors_perTarg_t.alignedTarg(size(rotation_neural, 1))])
+    plot(data.factors_perTarg_t.alignedTarg(1:size(scaling_neural, 1)), ones(size(data.factors_perTarg_t.alignedTarg(1:size(scaling_neural, 1)))), 'r--')
+    hold on
+    xline(0, 'k--')
+    hold on
+    p = plot(nanmedian(data.RT(:, 1)), 1.2, 'kv', 'MarkerSize', 8, 'MarkerFaceColor', 'k');
+    axis(ax_scaling(1), 'tickaligned');
+    lgd = legend(p, 'median RT');
+    lgd.FontSize = 10;
+
+    xlim([data.factors_perTarg_t.alignedTarg(1)+0.1 data.factors_perTarg_t.alignedTarg(size(scaling_neural, 1))])
+    xlim([-0.05 0.6])
     xlabel(['Time from Targ onset (s)'])
-    ylabel('Rotation (deg)')
-    ylim([-20 60])
+    ylabel('Scaling (\lambda)')
     title(['Aligned to Target'])
     fixTicks
 
-    ax_scaling(1) = subplot(2, 2, 3);
-    scaling_neural = data.neural_scaling.alignedTarg{iMove};
-    plot(data.factors_perTarg_t.alignedTarg(1:size(rotation_neural, 1)), nanmean(scaling_neural, 2), 'k-')
-    hold on
-    scaling_neural_sorted = sort(scaling_neural, 2);
-    ciplot(scaling_neural_sorted(:, 2), scaling_neural_sorted(:, end-1), data.factors_perTarg_t.alignedTarg(1:size(rotation_neural, 1)), 'k')
-    hold on
-    plot(data.factors_perTarg_t.alignedTarg(1:size(rotation_neural, 1)), ones(size(data.factors_perTarg_t.alignedTarg(1:size(rotation_neural, 1)))), 'r--')
-    axis(ax_scaling(1), 'tickaligned');
-    xlim([data.factors_perTarg_t.alignedTarg(1)+0.1 data.factors_perTarg_t.alignedTarg(size(rotation_neural, 1))])
-    xlabel(['Time from Targ onset (s)'])
-    ylabel('Scaling)')
-    fixTicks
-
-    ax_rotation(2) = subplot(2, 2, 2);
+    ax_rotation(2) = subplot(2, 2, 4);
     rotation_neural = data.neural_rotation.alignedMove{iMove};
-    plot(data.factors_perTarg_t.alignedMove(1:size(rotation_neural, 1)), rad2deg(circ_mean(rotation_neural, [], 2)), 'k-')
+    plot(data.factors_perTarg_t.alignedMove(1:size(rotation_neural, 1)), abs(cos(circ_mean(rotation_neural, [], 2))), 'k-')
     hold on
     rotation_neural_sorted = sort(rotation_neural, 2);
-    ciplot(rad2deg(rotation_neural_sorted(:, 2)), rad2deg(rotation_neural_sorted(:, end-1)), data.factors_perTarg_t.alignedMove(1:size(rotation_neural, 1)), 'k')
+    ciplot(abs(cos(rotation_neural_sorted(:, 2))), abs(cos(rotation_neural_sorted(:, end-1))), data.factors_perTarg_t.alignedMove(1:size(rotation_neural, 1)), 'k')
     hold on
     plot(data.factors_perTarg_t.alignedMove(1:size(rotation_neural, 1)), zeros(size(data.factors_perTarg_t.alignedMove(1:size(rotation_neural, 1)))), 'r--')
+    hold on
+    yline(1, 'r--')
+    hold on
+    xline(0, 'k--')
     axis(ax_rotation(2), 'tickaligned');
     xlim([data.factors_perTarg_t.alignedMove(1)+0.1 data.factors_perTarg_t.alignedMove(size(rotation_neural, 1))])
     xlabel(['Time from Move onset (s)'])
-    ylabel('Rotation (deg)')
-    ylim([-20 60])
-    title(['Aligned to Movement'])
+    ylabel('Rotation (cos(\theta))')
+    xlim_alignedMove = set_axislim(data);
+    xlim(xlim_alignedMove)
+    ylim([0.65 1.05])
     fixTicks
 
-    ax_scaling(2) = subplot(2, 2, 4);
+    ax_scaling(2) = subplot(2, 2, 2);
     scaling_neural = data.neural_scaling.alignedMove{iMove};
-    plot(data.factors_perTarg_t.alignedMove(1:size(rotation_neural, 1)), nanmean(scaling_neural, 2), 'k-')
+    plot(data.factors_perTarg_t.alignedMove(1:size(scaling_neural, 1)), nanmean(scaling_neural, 2), 'k-')
     hold on
     scaling_neural_sorted = sort(scaling_neural, 2);
-    ciplot(scaling_neural_sorted(:, 2), scaling_neural_sorted(:, end-1), data.factors_perTarg_t.alignedMove(1:size(rotation_neural, 1)), 'k')
+    ciplot(scaling_neural_sorted(:, 2), scaling_neural_sorted(:, end-1), data.factors_perTarg_t.alignedMove(1:size(scaling_neural, 1)), 'k')
     hold on
-    plot(data.factors_perTarg_t.alignedMove(1:size(rotation_neural, 1)), ones(size(data.factors_perTarg_t.alignedMove(1:size(rotation_neural, 1)))), 'r--')
+    plot(data.factors_perTarg_t.alignedMove(1:size(scaling_neural, 1)), ones(size(data.factors_perTarg_t.alignedMove(1:size(scaling_neural, 1)))), 'r--')
+    hold on
+    xline(0, 'k--')
     axis(ax_scaling(2), 'tickaligned');
-    xlim([data.factors_perTarg_t.alignedMove(1)+0.1 data.factors_perTarg_t.alignedMove(size(rotation_neural, 1))])
+    xlim([data.factors_perTarg_t.alignedMove(1)+0.1 data.factors_perTarg_t.alignedMove(size(scaling_neural, 1))])
+    xlim_alignedMove = set_axislim(data);
+    xlim(xlim_alignedMove)
     xlabel(['Time from Move onset (s)'])
-    ylabel('Scaling')
+    ylabel('Scaling (\lambda)')
+    title(['Aligned to Movement'])
     fixTicks
     
     linkaxes(ax_rotation, 'y');
@@ -286,6 +321,26 @@ function plotScalingRotation(data, iMove)
         exportgraphics(gcf, [data.savepath 'vectorized/' filename '.pdf'])
     end
 
+end
+
+function xlim_alignedMove = set_axislim(data)
+    switch data.task
+        case 'codraw'
+            switch data.monkey
+                case 'y'
+                    xlim_alignedMove = [-0.28 0.35];
+                case 'j'
+                    xlim_alignedMove = [-0.14 0.35];
+            end
+        case 'land'
+            switch data.monkey
+                case 'y'
+                    xlim_alignedMove = [-0.28 0.35];
+                case 'j'
+                    xlim_alignedMove = [-0.14 0.35];
+            end
+    end
+    
 end
 
 % function plotScalingRotation(data, alignment)

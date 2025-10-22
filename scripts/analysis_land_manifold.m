@@ -6,10 +6,10 @@ ccc;
 % Load session of interest
 sessions = ...
     {...
-    'j210702-land'
+    % 'j210702-land'
     'y180911-land'
-    'y180410-codraw'
-    'j210805-codraw'
+    % 'y180410-codraw'
+    % 'j210805-codraw'
     };
 
 savefig = 1;
@@ -39,9 +39,6 @@ for iSession = 1:nSession
             mkdir(data.savepath)
             mkdir([data.savepath '/vectorized'])
         end
-        
-        % temporary
-        data = getManifold(data);
         
         % Plot the ICs with their predictions based only on center-out manifold
         manifold = data.manifold_centerout;
@@ -77,6 +74,8 @@ for iSession = 1:nSession
     end
 
 end
+
+disp('Done.')
 
 
 %% Functions
@@ -204,7 +203,7 @@ function plotICperTarg(data, manifold, filename, figtitle)
             ax_lim_neural = [-0.8 0.7 -0.7 0.8];
         case 'y180911-land'
             ax_lim_behav = [-1.5 1.5 -1.5 1.5];
-            ax_lim_neural = [-1 1 -1 1];
+            ax_lim_neural = [-1 1 -0.8 0.8];
         case 'y180410-codraw'
             ax_lim_behav = [-1.5 1.5 -1.5 1.5];
             ax_lim_neural = [-1.3 1 -0.5 0.5];
@@ -278,11 +277,11 @@ function plotICperTarg(data, manifold, filename, figtitle)
     fixTicks
 
     subplot(3, 4, 12) % also plot all targets third row
-    % Uncomment if want to plot the variance across bootstraps as well
     for iMove = 1:data.nMove
         % % Uncomment if want to plot variance across trials
         % scatter(data.IC_per_trial{iMove}(:, 1), data.IC_per_trial{iMove}(:, 2), 10, data.cmap2(data.reach_dir(:, iMove)+1, :), 'filled', 'MarkerFaceAlpha', 0.3)
         % hold on;
+        % Uncomment if want to plot the variance across bootstraps as well
         for iCond = 1:data.nCond
             reach_dir = data.polygon_dir((iMove-1)*data.nCond+iCond);%mean(data.reach_dir(data.cond==iCond, iMove)); 
             scatter(squeeze(data.IC{iMove}(iCond, 1, :)), squeeze(data.IC{iMove}(iCond, 2, :)), 10, data.cmap2(reach_dir+1, :), 'filled', 'MarkerFaceAlpha', 0.3)

@@ -159,15 +159,15 @@ for iTrial = trials
             % end
 
             turn_times = data.neural_t(data.neural_turnId_singleTrial(iTrial, :));
-            turn_mags = data.neural_turnMag_singleTrial(iTrial, data.neural_turnId_singleTrial(iTrial, :))';
-            turn_mags = (turn_mags-min(turn_mags))/max((turn_mags-min(turn_mags)));
+            % turn_mags = data.neural_turnMag_singleTrial(iTrial, data.neural_turnId_singleTrial(iTrial, :))';
+            % turn_mags = (turn_mags-min(turn_mags))/max((turn_mags-min(turn_mags)));
             for iTurn = 1:length(turn_times)
                 turn_time = turn_times(iTurn);
-                turn_mag = turn_mags(iTurn);
+                % turn_mag = turn_mags(iTurn);
                 if tt>=turn_time && turn_time >= targ_times(iTarg-1)
                     [~, ind_t_turn] = min(abs(data.neural_t-turn_time));
                     plot(data.proj2D_singletrial_state(ind_t_turn, 1, iTrial), ...
-                        data.proj2D_singletrial_state(ind_t_turn, 2, iTrial), 'k.', 'MarkerSize', 3+10*turn_mag)
+                        data.proj2D_singletrial_state(ind_t_turn, 2, iTrial), 'k.', 'MarkerSize', 10)%3+10*turn_mag)
                     hold on
                 end
             end
@@ -259,6 +259,9 @@ for iTrial = trials
         quiver(0, 0, r*cos(deg2rad(ind_manifold-1)), r*sin(deg2rad(ind_manifold-1)), 'k', 'LineWidth', 1.5); 
         axis off; 
 
+        set(gcf,'color','w');
+        set(gcf, 'renderer', 'Painters')
+
         F(iFrame) = getframe(gcf); % store frame for video
         iFrame = iFrame+1; % iterate across conditions
 
@@ -270,7 +273,7 @@ end
 
 if data.savefig
     % create the video writer with 1 fps
-    writerObj = VideoWriter([data.savepath 'video_neuralTraj_prepSubspace_trial_' num2str(trials(1)) 'to' num2str(trials(end)) '.avi']);
+    writerObj = VideoWriter([data.savepath 'video_neuralTraj_prepSubspace_trial_' num2str(trials(1)) 'to' num2str(trials(end))], 'MPEG-4');
     writerObj.FrameRate = nFramePerSec;
     % set the seconds per image
     % open the video writer

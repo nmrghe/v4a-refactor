@@ -14,6 +14,8 @@ sessions = ...
 
 nSession = length(sessions);
 for iSession = 1:nSession
+
+    disp(['Saving session #' num2str(iSession)])
     
     session = sessions{iSession};
     load(['../data/' session '/' session '_behavior.mat'])
@@ -35,7 +37,10 @@ for iSession = 1:nSession
     data = getPrepSubspace(data); 
     
     % Compute the neural and behavioral states aligned to each target onset
-    data = getStateAlignedPerTarg(data);
+    data = getStateAlignedPerTarg(data, 'alignedTarg', [-0.2 0.8]);
+
+    % Compute the neural and behavioral states aligned to each target onset
+    data = getStateAlignedPerTarg(data, 'alignedMove', [-0.5 0.5]);
     
     % Identify time points where the neural trajectory makes sharp turns
     data = getNeuralTurns(data);
@@ -66,6 +71,9 @@ for iSession = 1:nSession
 
     % Compute the participation ratio of dynamics aligned to Move onset
     data = getParticipationRatio(data, 'alignedMove');
+
+    % Compute the optimal time lag between neural and hand direction
+    data = getOTL(data);
     
     save(['../data/' session '/' session '_gpfa'], 'data')
 

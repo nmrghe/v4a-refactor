@@ -8,12 +8,13 @@ ccc;
 sessions = ...
     {...
     'j210702-land'
-    % 'y180911-land'
-    % 'y180410-codraw'
-    % 'j210805-codraw'
+    'y180911-land'
+    'y180410-codraw'
+    'j210805-codraw'
     };
 
-savefig = 0;
+savefig = 1;
+vid_extension = 'MPEG-4'; %'Motion JPEG AVI'; % 
 
 nSession = length(sessions);
 for iSession = 1:nSession
@@ -33,40 +34,45 @@ for iSession = 1:nSession
     
     alpha_val = 0.5; % value for transparency
     
-    nFramePerSec = 10; % 12*20 ~200 ms per frame (sec)
+    nFramePerSec = 10; % 10 = slowed x5; 5 = slowed x10
     
-    iFrame = 1; F = [];
+    iFrame = 1;
     % For every constrained movements
     for iMove = 1:data.nMove
-        for ii = 1:length(data.state_t_perTarg)
-            tt = data.state_t_perTarg(ii);
+        for ii = 1:length(data.state_perTarg_t.alignedTarg)
+            tt = data.state_perTarg_t.alignedTarg(ii);
             f = figure('Visible', visible);
         
             subplot(2, 2, 1) % raw behavior with target outlines
+            % % Uncomment if want to plot single trials
             % First plot the single trials
-            % Fill circle when time in trial is after RT
-            scatter(squeeze(data.state_hand_perTarg{iMove}(ii, 1, data.state_postRT{iMove}(ii, :)))-data.target_x(1), ...
-                squeeze(data.state_hand_perTarg{iMove}(ii, 2, data.state_postRT{iMove}(ii, :)))-data.target_y(1), ...
-                10, data.cmap(data.cond(data.state_postRT{iMove}(ii, :)), :), 'filled')%, 'MarkerFaceAlpha', alpha_val)
-            hold on
-            % Empty circle when time in trial is before RT
-            scatter(squeeze(data.state_hand_perTarg{iMove}(ii, 1, ~data.state_postRT{iMove}(ii, :)))-data.target_x(1), ...
-                squeeze(data.state_hand_perTarg{iMove}(ii, 2, ~data.state_postRT{iMove}(ii, :)))-data.target_y(1), ...
-                10, data.cmap(data.cond(~data.state_postRT{iMove}(ii, :)), :))%, 'MarkerFaceAlpha', alpha_val)
+            % % Fill circle when time in trial is after RT
+            % scatter(data.hand_x_perTarg.alignedTarg{iMove}(data.state_postRT_perTarg.alignedTarg{iMove}(ii, :), ii)-data.target_x(1), ...
+            %     data.hand_y_perTarg.alignedTarg{iMove}(data.state_postRT_perTarg.alignedTarg{iMove}(ii, :), ii)-data.target_y(1), ...
+            %     10, data.cmap(data.cond(data.state_postRT_perTarg.alignedTarg{iMove}(ii, :)), :), 'filled')%, 'MarkerFaceAlpha', alpha_val)
+            % hold on
+            % % Empty circle when time in trial is before RT
+            % scatter(data.hand_x_perTarg.alignedTarg{iMove}(~data.state_postRT_perTarg.alignedTarg{iMove}(ii, :), ii)-data.target_x(1), ...
+            %     data.hand_y_perTarg.alignedTarg{iMove}(~data.state_postRT_perTarg.alignedTarg{iMove}(ii, :), ii)-data.target_y(1), ...
+            %     10, data.cmap(data.cond(~data.state_postRT_perTarg.alignedTarg{iMove}(ii, :)), :))%, 'MarkerFaceAlpha', alpha_val)
+            % hold on
+            scatter(data.hand_x_perTarg.alignedTarg{iMove}(:, ii)-data.target_x(1), ...
+                data.hand_y_perTarg.alignedTarg{iMove}(:, ii)-data.target_y(1), ...
+                10, data.cmap(data.cond, :), 'filled', 'MarkerFaceAlpha', alpha_val)
             hold on
             % Then plot trial-averages together with the past trace
             for iCond = 1:data.nCond
                 indCond = (data.cond == iCond);
                 meanRT = nanmean(data.RT(indCond, iMove));
                 % current trial-averaged state
-                scatter(nanmean(data.state_hand_perTarg{iMove}(ii, 1, indCond), 3)-data.target_x(1), ...
-                    nanmean(data.state_hand_perTarg{iMove}(ii, 2, indCond), 3)-data.target_y(1), ...
+                scatter(nanmean(data.hand_x_perTarg.alignedTarg{iMove}(indCond, ii))-data.target_x(1), ...
+                    nanmean(data.hand_y_perTarg.alignedTarg{iMove}(indCond, ii))-data.target_y(1), ...
                     100, data.cmap(iCond, :), 'Marker', 'o', 'MarkerFaceColor', ...
                     data.cmap(iCond, :)*(tt>=meanRT) + ~(tt>=meanRT))
                 hold on
                 % past trial-averaged states as trace
-                plot(nanmean(data.state_hand_perTarg{iMove}(1:ii, 1, indCond), 3)-data.target_x(1), ...
-                    nanmean(data.state_hand_perTarg{iMove}(1:ii, 2, indCond), 3)-data.target_y(1), ...
+                plot(nanmean(data.hand_x_perTarg.alignedTarg{iMove}(indCond, 1:ii))-data.target_x(1), ...
+                    nanmean(data.hand_y_perTarg.alignedTarg{iMove}(indCond, 1:ii))-data.target_y(1), ...
                     '-', 'color', [data.cmap(iCond, :) alpha_val], 'LineWidth', 1.5)
                 hold on
             end
@@ -85,24 +91,24 @@ for iSession = 1:nSession
             title('Behavior')
             fixTicks;
             
-    
             subplot(2, 2, 2) % raw neural with single-trial and trial avg
+            % % Uncomment if want to plot single trials
             % First plot the single trials
-            scatter(squeeze(data.state_neural_perTarg{iMove}(ii, 1, :)), ...
-                squeeze(data.state_neural_perTarg{iMove}(ii, 2, :)), ...
-                10, data.cmap(data.cond, :), 'filled')
+            scatter(squeeze(data.proj2D_singletrial_perTarg.alignedTarg{iMove}(ii, 1, :)), ...
+                squeeze(data.proj2D_singletrial_perTarg.alignedTarg{iMove}(ii, 2, :)), ...
+                10, data.cmap(data.cond, :), 'filled', 'MarkerFaceAlpha', alpha_val)
             hold on
             % Then plot trial-averages together with the past trace
             for iCond = 1:data.nCond
                 indCond = (data.cond == iCond);
                 % current trial-averaged state
-                scatter(nanmean(data.state_neural_perTarg{iMove}(ii, 1, indCond), 3), ...
-                    nanmean(data.state_neural_perTarg{iMove}(ii, 2, indCond), 3), ...
-                    100, data.cmap(iCond, :), 'filled', 'MarkerFaceAlpha', alpha_val)
+                scatter(nanmean(data.proj2D_singletrial_perTarg.alignedTarg{iMove}(ii, 1, indCond), 3), ...
+                    nanmean(data.proj2D_singletrial_perTarg.alignedTarg{iMove}(ii, 2, indCond), 3), ...
+                    100, data.cmap(iCond, :), 'filled')
                 hold on
                 % past trial-averaged states as trace
-                plot(nanmean(data.state_neural_perTarg{iMove}(1:ii, 1, indCond), 3), ...
-                    nanmean(data.state_neural_perTarg{iMove}(1:ii, 2, indCond), 3), ...
+                plot(nanmean(data.proj2D_singletrial_perTarg.alignedTarg{iMove}(1:ii, 1, indCond), 3), ...
+                    nanmean(data.proj2D_singletrial_perTarg.alignedTarg{iMove}(1:ii, 2, indCond), 3), ...
                     '-', 'color', [data.cmap(iCond, :) alpha_val], 'LineWidth', 1.5)
                 hold on
                 % if tt>=data.neural_turn_t_avgCond_perTarg(iCond, iMove)
@@ -117,16 +123,86 @@ for iSession = 1:nSession
             hold on
             plot(zeros(size(-10:0.1:10)), -10:0.1:10, 'k-', 'linewidth', 0.5)
             if strcmp(data.monkey, 'y')
-                axis([-2 2 -1 1])
+                axis([-1.7 1.7 -0.7 0.7])
             elseif strcmp(data.monkey, 'j')
-                axis([-0.7 0.6 -0.6 0.7])
+                axis([-0.7 0.7 -0.7 0.7])
             end
             xlabel('PC 1')
             ylabel('PC 2')
             title('Neural')
             fixTicks
-    
-            center_subplot2x2_horizontal();
+
+
+            
+            subplot(2, 2, 3) % raw neural with single-trial and trial avg
+            % % Uncomment if want to plot single trials
+            % First plot the single trials
+            scatter(squeeze(data.projPCs_singletrial_perTarg.alignedTarg{iMove}(ii, 1, :)), ...
+                squeeze(data.projPCs_singletrial_perTarg.alignedTarg{iMove}(ii, 3, :)), ...
+                10, data.cmap(data.cond, :), 'filled', 'MarkerFaceAlpha', alpha_val)
+            hold on
+            % Then plot trial-averages together with the past trace
+            for iCond = 1:data.nCond
+                indCond = (data.cond == iCond);
+                % current trial-averaged state
+                scatter(nanmean(data.projPCs_singletrial_perTarg.alignedTarg{iMove}(ii, 1, indCond), 3), ...
+                    nanmean(data.projPCs_singletrial_perTarg.alignedTarg{iMove}(ii, 3, indCond), 3), ...
+                    100, data.cmap(iCond, :), 'filled')
+                hold on
+                % past trial-averaged states as trace
+                plot(nanmean(data.projPCs_singletrial_perTarg.alignedTarg{iMove}(1:ii, 1, indCond), 3), ...
+                    nanmean(data.projPCs_singletrial_perTarg.alignedTarg{iMove}(1:ii, 3, indCond), 3), ...
+                    '-', 'color', [data.cmap(iCond, :) alpha_val], 'LineWidth', 1.5)
+                hold on
+            end
+            plot(-10:0.1:10, zeros(size(-10:0.1:10)), 'k-', 'linewidth', 0.5)
+            hold on
+            plot(zeros(size(-10:0.1:10)), -10:0.1:10, 'k-', 'linewidth', 0.5)
+            if strcmp(data.monkey, 'y')
+                axis([-1.7 1.7 -1 1])
+            elseif strcmp(data.monkey, 'j')
+                axis([-0.7 0.7 -0.6 0.6])
+            end
+            xlabel('PC 1')
+            ylabel('PC 3')
+            title('Neural')
+            fixTicks
+
+
+            subplot(2, 2, 4) % raw neural with single-trial and trial avg
+            % % Uncomment if want to plot single trials
+            % First plot the single trials
+            scatter(squeeze(data.projPCs_singletrial_perTarg.alignedTarg{iMove}(ii, 2, :)), ...
+                squeeze(data.projPCs_singletrial_perTarg.alignedTarg{iMove}(ii, 3, :)), ...
+                10, data.cmap(data.cond, :), 'filled', 'MarkerFaceAlpha', alpha_val)
+            hold on
+            % Then plot trial-averages together with the past trace
+            for iCond = 1:data.nCond
+                indCond = (data.cond == iCond);
+                % current trial-averaged state
+                scatter(nanmean(data.projPCs_singletrial_perTarg.alignedTarg{iMove}(ii, 2, indCond), 3), ...
+                    nanmean(data.projPCs_singletrial_perTarg.alignedTarg{iMove}(ii, 3, indCond), 3), ...
+                    100, data.cmap(iCond, :), 'filled')
+                hold on
+                % past trial-averaged states as trace
+                plot(nanmean(data.projPCs_singletrial_perTarg.alignedTarg{iMove}(1:ii, 2, indCond), 3), ...
+                    nanmean(data.projPCs_singletrial_perTarg.alignedTarg{iMove}(1:ii, 3, indCond), 3), ...
+                    '-', 'color', [data.cmap(iCond, :) alpha_val], 'LineWidth', 1.5)
+                hold on
+            end
+            plot(-10:0.1:10, zeros(size(-10:0.1:10)), 'k-', 'linewidth', 0.5)
+            hold on
+            plot(zeros(size(-10:0.1:10)), -10:0.1:10, 'k-', 'linewidth', 0.5)
+            if strcmp(data.monkey, 'y')
+                axis([-0.7 0.7 -1 1])
+            elseif strcmp(data.monkey, 'j')
+                axis([-0.7 0.7 -0.6 0.6])
+            end
+            xlabel('PC 2')
+            ylabel('PC 3')
+            title('Neural')
+            fixTicks
+
         
             annotation('textbox', [0,0,1,1], 'string', data.fname, 'LineStyle','none')
         
@@ -134,7 +210,9 @@ for iSession = 1:nSession
                 'FitBoxToText', 'on','HorizontalAlignment', 'right', 'LineStyle','none');
         
             subtitle(['Target ' num2str(iMove) ' : t = ' num2str(tt*1e3) ' ms']);
-        
+
+            set(gcf,'color','w');
+            set(gcf, 'renderer', 'Painters')
             F(iFrame) = getframe(gcf); % store frame for video
             iFrame = iFrame+1; % iterate across conditions
     
@@ -145,7 +223,7 @@ for iSession = 1:nSession
     
     if data.savefig
         % create the video writer with 1 fps
-        writerObj = VideoWriter([data.savepath 'video_neuralTraj_prepSubspace_trialAvg.avi']);
+        writerObj = VideoWriter([data.savepath 'video_neuralTraj_prepSubspace_trialAvg_3D'], vid_extension);
         writerObj.FrameRate = nFramePerSec;
         % set the seconds per image
         % open the video writer
@@ -160,4 +238,8 @@ for iSession = 1:nSession
         close(writerObj);
     end
 
+    clearvars F
+
 end
+
+disp('Done.')

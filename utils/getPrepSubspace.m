@@ -58,5 +58,14 @@ function data = getPrepSubspace(data)
         data.proj2D_singletrial_state(:, :, iTrial) = (data.factors.m(:, :, iTrial)-data.mean_prep)*data.coeff2D_prep;
     end
 
+    data.projPCs_avg_state_prep = (data.avg_state_prep-data.mean_prep)*data.coeff_prep;
+    data.projPCs_state_prep = (data.state_prep-data.mean_prep)*data.coeff_prep;
+
+    % Project single-trial neural trajectory onto prep subspace (tensor)
+    % nTime x nPCs x nTrial
+    for iTrial = 1:data.nTrial
+        data.projPCs_singletrial_state(:, :, iTrial) = (data.factors.m(:, :, iTrial)-data.mean_prep)*data.coeff_prep;
+    end
+
 end
 

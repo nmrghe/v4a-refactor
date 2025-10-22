@@ -20,7 +20,7 @@ function data = getSaccades(data)
     eye_win = temp + mean(eye_win);
 
     % define the saturing values for x and y (loss of signal)
-    for iTrial = 1:3%data.nTrial
+    for iTrial = 1:data.nTrial
 
         % Initialize empty values for the current trial
         tStart = [];  tEnd = []; xStart = []; yStart = []; xEnd = []; 
@@ -103,38 +103,38 @@ function data = getSaccades(data)
         data.saccade(iTrial).yDist = yDist;
         data.saccade(iTrial).euclidDist = euclidDist;
         data.saccade(iTrial).peakVel = peakVel;
-
-        figure
-
-        subplot(3,1,1)
-        plot(data.behav_t, euclidVel, 'b', 'LineWidth', 2);
-        ylabel('Velocity (deg/s)')
-        xlim([data.behav_t(1) data.behav_t(end)])
-        % ylim([0 150]);
-        line([0 700], [30 30], 'LineStyle', '--', 'Color', 'r')
-
+        % 
+        % figure
+        % 
+        % subplot(3,1,1)
+        % plot(data.behav_t, euclidVel, 'b', 'LineWidth', 2);
+        % ylabel('Velocity (deg/s)')
+        % xlim([data.behav_t(1) data.behav_t(end)])
+        % % ylim([0 150]);
+        % line([0 700], [30 30], 'LineStyle', '--', 'Color', 'r')
+        % 
+        % % subplot(3,1,2)
+        % % plot(data.behav_t, euclidAcc, 'm', 'LineWidth', 2);
+        % % ylabel('Acceleration (deg/s^2)')
+        % % xlim([data.behav_t(1) data.behav_t(end)])
+        % % % ylim([0 15000]);
+        % % line([0 700], [8000 8000], 'LineStyle', '--', 'Color', 'r')
+        % 
         % subplot(3,1,2)
-        % plot(data.behav_t, euclidAcc, 'm', 'LineWidth', 2);
-        % ylabel('Acceleration (deg/s^2)')
+        % plot(data.behav_t, data.eye_y(iTrial, :), 'm', 'LineWidth', 2);
+        % ylabel('Y-position (cm)')
         % xlim([data.behav_t(1) data.behav_t(end)])
         % % ylim([0 15000]);
-        % line([0 700], [8000 8000], 'LineStyle', '--', 'Color', 'r')
-
-        subplot(3,1,2)
-        plot(data.behav_t, data.eye_y(iTrial, :), 'm', 'LineWidth', 2);
-        ylabel('Y-position (cm)')
-        xlim([data.behav_t(1) data.behav_t(end)])
-        % ylim([0 15000]);
-        % line([0 700], [8000 8000], 'LineStyle', '--', 'Color', 'r')
-
-        subplot(3,1,3)
-        plot(data.behav_t, data.eye_x(iTrial, :), 'k', 'LineWidth', 2);
-        xlabel('Time (s)')
-        ylabel('X-position (cm)')
-        xlim([data.behav_t(1) data.behav_t(end)])
-        % ylim([-2 2]);
-
-        pause(0.5)
+        % % line([0 700], [8000 8000], 'LineStyle', '--', 'Color', 'r')
+        % 
+        % subplot(3,1,3)
+        % plot(data.behav_t, data.eye_x(iTrial, :), 'k', 'LineWidth', 2);
+        % xlabel('Time (s)')
+        % ylabel('X-position (cm)')
+        % xlim([data.behav_t(1) data.behav_t(end)])
+        % % ylim([-2 2]);
+        % 
+        % pause(0.5)
 
 
     end

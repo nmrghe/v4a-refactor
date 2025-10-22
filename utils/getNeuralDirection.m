@@ -7,7 +7,7 @@ function data = getNeuralDirection(data)
         data.neural_dir(:, iTrial) = ind_manifold-1; % between 0 and 359 (deg)
         
         for iMove = 1:data.nMove
-            ind_manifold = dsearchn(data.manifold, data.state_neural_perTarg{iMove}(:, :, iTrial));
+            ind_manifold = dsearchn(data.manifold, data.proj2D_singletrial_perTarg.alignedTarg{iMove}(:, :, iTrial));
             data.neural_dir_perTarg{iMove}(:, iTrial) = ind_manifold;
         end
     end
