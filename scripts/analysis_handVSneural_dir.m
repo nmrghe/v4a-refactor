@@ -1,198 +1,58 @@
-% Correlate the decoded neural angle along the manifold with the actual
-% hand direction on every trial
+%% ANALYSIS_HANDVSNEURAL_DIR - lag between the neural direction (read
+% out from the IC manifold) and the actual hand direction
+%
+% Loads data/<session>/<session>_gpfa.mat, compares the neural and hand
+% directions of every trial at lags between -lag_max and +lag_max (getOTL)
+% and plots the figures selected below. Figures are saved in
+% figs/<session>/neural/decoding/ (if savefig).
+%
+% Available figures (set to true to produce them):
+% - correl            : every comparison measure across trials and lags, and
+%                       the optimal time lags (correl_HandVSNeural_direction)
+% - decodedDirection  : single-trial neural vs hand direction, realigned by
+%                       the optimal lag (handVSneuralDirection_realigned_allTrials)
+% - warping           : same after dynamic time warping instead of a constant
+%                       lag (handVSneuralDirection_warped_allTrials)
+% - decodedTrajectory : (work in progress) hand path reconstructed from the
+%                       decoded direction
 
-% Clear workspace
 ccc;
 cfg = v4a_config();
 
-% Load session of interest
+%% Parameters
 sessions = cfg.sessions; % default list, see utils/v4a_config.m
-
 savefig = 1;
+lag_max = 1;             % s
+showFig = 'off';
 
-nSession = length(sessions);
-for iSession = 1:nSession
-    
+plots.correl = true;
+plots.decodedDirection = false;
+plots.warping = false;
+plots.decodedTrajectory = false;   trials_decodedTrajectory = 1;
+
+%% Run every session
+for iSession = 1:length(sessions)
     session = sessions{iSession};
-    load([cfg.datadir session '/' session '_gpfa.mat'])
+    data = loadSession(session, 'gpfa');
+    data = initFigureOutput(data, session, 'neural/decoding', savefig);
 
-    % Setup everything for saving the figures
-    data.savepath = [cfg.figdir session '/neural/decoding/'];
-    data.savefig = savefig;
-    setupFigDir(data)
-    
-    % First correlate hand and neural direction at multiple lags
-    lag_max = 1; % in seconds
-    data = computeCorrelHandVSNeural_allTrial(data, lag_max);
-    
-    data = computeOTL(data);
-    
-    plotCorrel_HandVSNeural(data);
-     
-    % % Plot the aligned neural and hand direction for all trials
-    % showFig = 'off';
-    % plotDecodedDirection_singleTrial(data, showFig);
+    % Compare hand and neural direction at multiple lags
+    data = getOTL(data, lag_max);
 
-    % data = computeWarping(data);
-    % 
-    % % Plot the warped trajectories based on DTW
-    % showFig = 'off';
-    % plotWarpedTrajectories(data, showFig);
-    
+    if plots.correl,            plotCorrel_HandVSNeural(data); end
+    if plots.decodedDirection,  plotDecodedDirection_OTL(data, showFig); end
+    if plots.warping
+        data = computeWarping(data);
+        plotWarpedTrajectories(data, showFig);
+    end
+    if plots.decodedTrajectory, computeDecodedTrajectory(data, trials_decodedTrajectory); end
 end
 
-%% Functions
-
-function plotWarpedTrajectories(data, showFig)
-    
-    figure;
-    axis([-0.1 4 -0.5 0.5])
-    yline(0, 'k--', 'LineWidth', 1.5)
-    hold on
-    for iTrial=1:data.nTrial
-        plot(data.DTW.behav_t{iTrial}, data.DTW.behav_t{iTrial}-data.DTW.neural_t{iTrial}, '-', 'Color', [0 0 0 0.2])
-        hold on
-    end
-    xlabel('Time in behavior (s)')
-    ylabel('Time in neural (s)')
-    fixTicks
-
-    cmap = flip(brewermap(180, 'RdYlGn'));
-    win_delay = -0.5:0.02:0.5;
-    cmap_delay = brewermap(length(win_delay), 'RdYlBu');
-
-    for iTrial = 1:data.nTrial
-        ind_behav_t = findIndex(data.DTW.behav_t{iTrial}', data.behav_t');
-        ind_neural_t = findIndex(data.DTW.neural_t{iTrial}', data.neural_t);
-        neural_dir = data.neural_dir(ind_neural_t, iTrial);
-        hand_dir =  data.hand_dir(iTrial, ind_behav_t)';
-        neural_dir_deg = wrapTo360(neural_dir);
-        hand_dir_deg =  wrapTo360(hand_dir);
-        
-        f=fig_fullscreen;
-        f.Visible = showFig;
-    
-        subplot(2, 2, 1)
-        plot(data.behav_t(ind_behav_t), hand_dir_deg, 'k-');
-        hold on
-        plot(data.behav_t(ind_behav_t), neural_dir_deg, 'k--');
-        legend('actual', 'decoded (warped)')       
-        xlim([0 data.neural_t(ind_neural_t(end))])
-        ylim([0 360])
-        ylabel('Direction (°)')
-        xlabel('Time from Target 1 onset (s)')
-        title('Realigned hand/neural directions')
-        fixTicks
-        subtitle(['Trial ' num2str(iTrial)]);
-        fixTicks
-    
-        subplot(2, 2, 3)
-        delay = (data.behav_t(ind_behav_t)'-data.neural_t(ind_neural_t));
-        ind_delay = findIndex(delay', win_delay');
-        plot(data.DTW.behav_t{iTrial}, data.DTW.behav_t{iTrial}-data.DTW.neural_t{iTrial}, 'k-')
-        % scatter(data.DTW.behav_t{iTrial}, data.DTW.behav_t{iTrial}-data.DTW.neural_t{iTrial}, 20, cmap_delay(ind_delay, :), 'filled')%, 'MarkerEdgeColor', 'k')
-        axis([0 data.neural_t(ind_neural_t(end)) -0.5 0.5])
-        hold on
-        yline(0, 'k--');
-        % h=refline(1, 0);
-        % h.LineWidth=1; h.Color='k';h.LineStyle='--';
-        xlabel('Time from Target 1 onset (s)')
-        ylabel('Lag in sec (>0 if behavior lags neural)')
-        title('Lag profile')
-        fixTicks        
-
-        ax1 = subplot(2, 2, 2);
-        hand_x = data.hand_x(iTrial, ind_behav_t);
-        hand_y = data.hand_y(iTrial, ind_behav_t);
-        mismatch = floor(abs(wrapTo180(neural_dir-hand_dir))); % between 0 and 179
-        scatter(hand_x-data.target_x(1), hand_y-data.target_y(1), 30, cmap(mismatch+1, :), 'filled')%, 'MarkerEdgeColor', 'k')
-        colormap(ax1, cmap);
-        c = colorbar;
-        clim([0 180])
-        c.Label.String = 'Decoding error in deg';
-        c.FontSize = 14;
-        hold on
-        plotTarget(data, 'centered');
-        hold off
-        axis([min(data.target_x-data.target_x(1))-2*data.target_rlogic(1) ...
-            max(data.target_x-data.target_x(1))+2*data.target_rlogic(1) ...
-            min(data.target_y-data.target_y(1))-2*data.target_rlogic(1) ...
-            max(data.target_y-data.target_y(1))+2*data.target_rlogic(1)])
-        axis('equal');
-        title('Decoding error between actual and decoded direction')
-        fixTicks;
-        set(gca,'XTick',[]);
-        set(gca,'YTick',[]);
-
-        ax2 = subplot(2, 2, 4);
-        % scatter(hand_x-data.target_x(1), hand_y-data.target_y(1), 20, cmap(mismatch+1, :), 'filled')
-        scatter(hand_x-data.target_x(1), hand_y-data.target_y(1), 30, cmap_delay(ind_delay, :), 'filled')%, 'MarkerEdgeColor', 'k')
-        colormap(ax2, cmap_delay);
-        c = colorbar;
-        clim([win_delay(1) win_delay(end)])
-        c.Label.String = 'Lag in sec (>0 if behavior lags neural)';
-        c.FontSize = 14;
-        hold on
-        plotTarget(data, 'centered');
-        hold off
-        axis([min(data.target_x-data.target_x(1))-2*data.target_rlogic(1) ...
-            max(data.target_x-data.target_x(1))+2*data.target_rlogic(1) ...
-            min(data.target_y-data.target_y(1))-2*data.target_rlogic(1) ...
-            max(data.target_y-data.target_y(1))+2*data.target_rlogic(1)])
-        axis('equal');
-        set(gca,'XTick',[]);
-        set(gca,'YTick',[]);
-        title('Lag between behavior and neural direction')
-        fixTicks
-        % tightfig;
-
-        subtitle(['Trial ' num2str(iTrial)]);
-        fixTicks;
-
-        annotation('textbox', [0,0,1,1], 'string', data.fname, 'LineStyle', 'none');
-        
-        % save the plots as one single pdf file
-        filename = 'handVSneuralDirection_warped_allTrials';
-        saveFigure(gcf, data, filename, iTrial>1)
-
-        if showFig==0
-            close(f)
-        end
-
-        disp(['Saved Trial #' num2str(iTrial)])
-
-    end
-
-    disp('Done.')
-
-end
-function data = computeWarping(data)
-    
-    for iTrial = 1:data.nTrial
-        
-        t_start = data.targon_t(iTrial, 2)+0.04;
-        t_stop = data.targreached_t(iTrial, data.nReach+1);
-        ind_t_start_behav = findIndex(t_start, data.behav_t);
-        ind_t_stop_behav = findIndex(t_stop, data.behav_t);
-        ind_t_start_neural = findIndex(t_start, data.neural_t);
-        ind_t_stop_neural = findIndex(t_stop, data.neural_t);
-
-        hand_dir = wrapTo360(data.hand_dir(iTrial, ind_t_start_behav:ind_t_stop_behav));
-        behav_t = data.behav_t(ind_t_start_behav:ind_t_stop_behav);
-        neural_dir = wrapTo360(data.neural_dir(ind_t_start_neural:ind_t_stop_neural, iTrial));
-        neural_t = data.neural_t(ind_t_start_neural:ind_t_stop_neural);
-        hand_dir_interp = interp1(behav_t, hand_dir, neural_t , 'spline');
-
-        [dist, ix, iy] = dtw(hand_dir_interp, neural_dir);
-        data.DTW.dist(iTrial) = dist;
-        data.DTW.behav_t{iTrial} = neural_t(ix);
-        data.DTW.neural_t{iTrial} = neural_t(iy);
-
-    end
-
-end
+%% Local functions
 
 function plotCorrel_HandVSNeural(data)
+% One page per measure of getOTL (data.correl): measure for every trial and
+% lag with the OTL (.), distribution of the OTLs, and residual error at the OTL
     
     correls = fieldnames(data.correl);
     nCorrel = length(correls);
@@ -239,110 +99,9 @@ function plotCorrel_HandVSNeural(data)
     
 end
 
-function data = computeCorrelHandVSNeural_allTrial(data, lag_max)
-
-    lags = -lag_max:data.neural_wbin:lag_max; % in seconds
-
-    % Only use data following target 1 onset + 40 ms where they start to be
-    % meaningul direcitonal information in the neural data
-    for iTrial = 1:data.nTrial
-        t_start = data.targon_t(iTrial, 2)+0.04;
-        t_stop = data.targreached_t(iTrial, data.nReach+1);
-        ind_t_start_behav = findIndex(t_start, data.behav_t);
-        ind_t_stop_behav = findIndex(t_stop, data.behav_t);
-        ind_t_start_neural = findIndex(t_start, data.neural_t);
-        ind_t_stop_neural = findIndex(t_stop, data.neural_t);
-
-        hand_dir = deg2rad(data.hand_dir(iTrial, ind_t_start_behav:ind_t_stop_behav));
-        behav_t = data.behav_t(ind_t_start_behav:ind_t_stop_behav);
-        neural_dir = deg2rad(data.neural_dir(ind_t_start_neural:ind_t_stop_neural, iTrial));
-        neural_t = data.neural_t(ind_t_start_neural:ind_t_stop_neural);
-        hand_dir_interp = interp1(behav_t, hand_dir, neural_t , 'spline');
-
-        for iShift = 1:(lag_max/data.neural_wbin)
-            % Here we correl future hand_dir with current neural_dir
-            v1 = hand_dir_interp(iShift:end);
-            v2 = neural_dir(1:length(v1));
-            rho = circ_corrcc(v1, v2);
-            circ_corr_poslag(iTrial, iShift) = rho;
-            % % NEED to be careful with resultant since it can be biased if there is a
-            % % constant offset between neural and hand direction...
-            circ_r_poslag(iTrial, iShift) = circ_r(v1-v2); % this will be max when v1 and v2 are aligned
-            circ_rmean_poslag(iTrial, iShift) = circ_mean(v1-v2);
-
-            % Here we correl future neural_dir with current hand_dir
-            v1 = neural_dir(iShift:end);
-            v2 = hand_dir_interp(1:length(v1));
-            rho = circ_corrcc(v1, v2);
-            circ_corr_neglag(iTrial, iShift) = rho;
-            circ_r_neglag(iTrial, iShift) = circ_r(v2-v1);
-            circ_rmean_neglag(iTrial, iShift) = circ_mean(v2-v1);
-        end
-
-    end
-
-    data.lags = lags(2:end-1);
-    data.correl.circ_rnorm.corr = [flip(circ_r_neglag, 2) circ_r_poslag(:, 2:end)]; % resultant norm
-    data.correl.circ_rmean.corr = [flip(circ_rmean_neglag, 2) circ_rmean_poslag(:, 2:end)]; % resultant avg direction
-    data.correl.circ_corr.corr = [flip(circ_corr_neglag, 2) circ_corr_poslag(:, 2:end)]; % xcorr
-    data.correl.circ_rnrm.corr = data.correl.circ_rnorm.corr - abs(data.correl.circ_rmean.corr); % mixed to maximize
-
-    % % Here find all minima for the mean, and take the one that is >0
-    % ind_zero = findIndex(-0.1, data.lags);
-    % ismin = islocalmin(abs(data.circ_rmean), 2);
-    % for iTrial = 1:data.nTrial
-    %     ind_min_rmean = find(ismin(iTrial, :));
-    %     ind_min_rmean = ind_min_rmean(ind_min_rmean>ind_zero); 
-    %     [min_circ_rmean3, ind_min_circ_rmean3] = min(abs(data.circ_rmean(iTrial, ind_min_rmean)));
-    %     if ~isempty(ind_min_rmean)
-    %         data.correl.circ_rnorm.OTL(iTrial, 1) = data.lags(ind_min_rmean(ind_min_circ_rmean3));
-    %         data.correl.circ_rmean.min(iTrial, 1) = min_circ_rmean3;
-    %     else
-    %         data.circ_rmean_OTL(iTrial, 1) = nan;
-    %         data.circ_rmean_min(iTrial, 1) = nan;
-    %     end
-    % end
-
-    % % Here fist find all maxima for the resultant (corresponding to all
-    % % error vectors pointing a given direction) and then among them take
-    % % the one associated with the smallest mean error. 
-    % % ONLY take if the delay is greater than zero
-    % ismax = islocalmax(data.circ_r, 2);
-    % ind_zero = findIndex(0, data.lags);
-    % for iTrial = 1:data.nTrial
-    %     ind_max_r = find(ismax(iTrial, :));
-    %     ind_max_r = ind_max_r(ind_max_r>ind_zero); 
-    %     [min_circ_rmean2, ind_min_circ_rmean2] = min(abs(data.circ_rmean(iTrial, ind_max_r)));
-    %     if ~isempty(ind_max_r)
-    %         data.circ_rmean_OTL2(iTrial, 1) = data.lags(ind_max_r(ind_min_circ_rmean2));
-    %         data.circ_rmean_min2(iTrial, 1) = min_circ_rmean2;
-    %     else
-    %         data.circ_rmean_OTL2(iTrial, 1) = nan;
-    %         data.circ_rmean_min2(iTrial, 1) = nan;
-    %     end
-    % end
-
-end
-
-function data = computeOTL(data)
-    correls = fieldnames(data.correl);
-    nCorrel = length(correls);
-    for iCorrel = 1:nCorrel
-        correl = correls{iCorrel};
-        if strcmp(correl, 'circ_corr') || strcmp(correl, 'circ_rnorm') || strcmp(correl, 'circ_rnrm')
-             [extrema_correl, ind_extrema_correl] = max(data.correl.(correl).corr, [], 2);
-        elseif strcmp(correl, 'circ_rmean')
-            [extrema_correl, ind_extrema_correl] = min(abs(data.correl.(correl).corr), [], 2);
-        end
-        data.correl.(correl).OTL = data.lags(ind_extrema_correl)';
-        data.correl.(correl).optimum = extrema_correl;
-
-        ind_OTL = findIndex(data.correl.(correl).OTL', data.lags')';
-        data.correl.(correl).rmean_OTL = getElemByColumn(data.correl.circ_rmean.corr, ind_OTL)';
-    end
-end
-
 function plotDecodedDirection_OTL(data, showFig)
+% One page per trial: neural direction, hand direction, and both realigned
+% by the optimal time lag (circ_rnrm measure)
     
     for iTrial = 1:data.nTrial
         id2keep = ~isnan(data.hand_dir(iTrial, :));
@@ -350,7 +109,7 @@ function plotDecodedDirection_OTL(data, showFig)
         ind_neural_start = findIndex(behav_t(1), data.neural_t);
         ind_neural_end = findIndex(behav_t(end), data.neural_t);
         neural_t = data.neural_t(ind_neural_start:ind_neural_end);
-        OTL = data.correl.circ_rnrm.OTL(iTrial); % optimal time lag in ms;
+        OTL = data.correl.circ_rnrm.OTL(iTrial); % optimal time lag (s)
         rmean_OTL = rad2deg(data.correl.circ_rnrm.rmean_OTL(iTrial));
 
         f=fig_fullscreen;
@@ -390,7 +149,7 @@ function plotDecodedDirection_OTL(data, showFig)
         filename = 'handVSneuralDirection_realigned_allTrials';
         saveFigure(gcf, data, filename, iTrial>1)
 
-        if showFig==0
+        if strcmp(showFig, 'off')
             close(f)
         end
 
@@ -402,9 +161,164 @@ function plotDecodedDirection_OTL(data, showFig)
 
 end
 
-function computeDecodedTrajectory(data)
+function data = computeWarping(data)
+% Dynamic time warping (DTW) between the hand direction and the neural
+% direction of every trial, from 40 ms after target 2 onset to the time
+% the last target is reached.
+% ADDS DTW.dist(iTrial), DTW.behav_t{iTrial} and DTW.neural_t{iTrial} (matched time points)
+    
+    for iTrial = 1:data.nTrial
+        
+        t_start = data.targon_t(iTrial, 2)+0.04;
+        t_stop = data.targreached_t(iTrial, data.nReach+1);
+        ind_t_start_behav = findIndex(t_start, data.behav_t);
+        ind_t_stop_behav = findIndex(t_stop, data.behav_t);
+        ind_t_start_neural = findIndex(t_start, data.neural_t);
+        ind_t_stop_neural = findIndex(t_stop, data.neural_t);
 
-    for iTrial = 1:1%data.nTrial
+        hand_dir = wrapTo360(data.hand_dir(iTrial, ind_t_start_behav:ind_t_stop_behav));
+        behav_t = data.behav_t(ind_t_start_behav:ind_t_stop_behav);
+        neural_dir = wrapTo360(data.neural_dir(ind_t_start_neural:ind_t_stop_neural, iTrial));
+        neural_t = data.neural_t(ind_t_start_neural:ind_t_stop_neural);
+        hand_dir_interp = interp1(behav_t, hand_dir, neural_t , 'spline');
+
+        [dist, ix, iy] = dtw(hand_dir_interp, neural_dir);
+        data.DTW.dist(iTrial) = dist;
+        data.DTW.behav_t{iTrial} = neural_t(ix);
+        data.DTW.neural_t{iTrial} = neural_t(iy);
+
+    end
+
+end
+
+function plotWarpedTrajectories(data, showFig)
+% Results of computeWarping: lag profile of all trials, then one page per
+% trial with the warped directions, the lag profile, and the decoding
+% error / lag along the hand path
+    
+    figure;
+    axis([-0.1 4 -0.5 0.5])
+    yline(0, 'k--', 'LineWidth', 1.5)
+    hold on
+    for iTrial=1:data.nTrial
+        plot(data.DTW.behav_t{iTrial}, data.DTW.behav_t{iTrial}-data.DTW.neural_t{iTrial}, '-', 'Color', [0 0 0 0.2])
+        hold on
+    end
+    xlabel('Time in behavior (s)')
+    ylabel('Time in neural (s)')
+    fixTicks
+
+    cmap = flip(brewermap(180, 'RdYlGn'));
+    win_delay = -0.5:0.02:0.5;
+    cmap_delay = brewermap(length(win_delay), 'RdYlBu');
+
+    for iTrial = 1:data.nTrial
+        ind_behav_t = findIndex(data.DTW.behav_t{iTrial}', data.behav_t');
+        ind_neural_t = findIndex(data.DTW.neural_t{iTrial}', data.neural_t);
+        neural_dir = data.neural_dir(ind_neural_t, iTrial);
+        hand_dir =  data.hand_dir(iTrial, ind_behav_t)';
+        neural_dir_deg = wrapTo360(neural_dir);
+        hand_dir_deg =  wrapTo360(hand_dir);
+        
+        f=fig_fullscreen;
+        f.Visible = showFig;
+    
+        subplot(2, 2, 1)
+        plot(data.behav_t(ind_behav_t), hand_dir_deg, 'k-');
+        hold on
+        plot(data.behav_t(ind_behav_t), neural_dir_deg, 'k--');
+        legend('actual', 'decoded (warped)')       
+        xlim([0 data.neural_t(ind_neural_t(end))])
+        ylim([0 360])
+        ylabel('Direction (°)')
+        xlabel('Time from Target 1 onset (s)')
+        title('Realigned hand/neural directions')
+        fixTicks
+        subtitle(['Trial ' num2str(iTrial)]);
+        fixTicks
+    
+        subplot(2, 2, 3)
+        delay = (data.behav_t(ind_behav_t)'-data.neural_t(ind_neural_t));
+        ind_delay = findIndex(delay', win_delay');
+        plot(data.DTW.behav_t{iTrial}, data.DTW.behav_t{iTrial}-data.DTW.neural_t{iTrial}, 'k-')
+        axis([0 data.neural_t(ind_neural_t(end)) -0.5 0.5])
+        hold on
+        yline(0, 'k--');
+        xlabel('Time from Target 1 onset (s)')
+        ylabel('Lag in sec (>0 if behavior lags neural)')
+        title('Lag profile')
+        fixTicks        
+
+        ax1 = subplot(2, 2, 2);
+        hand_x = data.hand_x(iTrial, ind_behav_t);
+        hand_y = data.hand_y(iTrial, ind_behav_t);
+        mismatch = floor(abs(wrapTo180(neural_dir-hand_dir))); % between 0 and 179
+        scatter(hand_x-data.target_x(1), hand_y-data.target_y(1), 30, cmap(mismatch+1, :), 'filled')
+        colormap(ax1, cmap);
+        c = colorbar;
+        clim([0 180])
+        c.Label.String = 'Decoding error in deg';
+        c.FontSize = 14;
+        hold on
+        plotTarget(data, 'centered');
+        hold off
+        axis([min(data.target_x-data.target_x(1))-2*data.target_rlogic(1) ...
+            max(data.target_x-data.target_x(1))+2*data.target_rlogic(1) ...
+            min(data.target_y-data.target_y(1))-2*data.target_rlogic(1) ...
+            max(data.target_y-data.target_y(1))+2*data.target_rlogic(1)])
+        axis('equal');
+        title('Decoding error between actual and decoded direction')
+        fixTicks;
+        set(gca,'XTick',[]);
+        set(gca,'YTick',[]);
+
+        ax2 = subplot(2, 2, 4);
+        scatter(hand_x-data.target_x(1), hand_y-data.target_y(1), 30, cmap_delay(ind_delay, :), 'filled')
+        colormap(ax2, cmap_delay);
+        c = colorbar;
+        clim([win_delay(1) win_delay(end)])
+        c.Label.String = 'Lag in sec (>0 if behavior lags neural)';
+        c.FontSize = 14;
+        hold on
+        plotTarget(data, 'centered');
+        hold off
+        axis([min(data.target_x-data.target_x(1))-2*data.target_rlogic(1) ...
+            max(data.target_x-data.target_x(1))+2*data.target_rlogic(1) ...
+            min(data.target_y-data.target_y(1))-2*data.target_rlogic(1) ...
+            max(data.target_y-data.target_y(1))+2*data.target_rlogic(1)])
+        axis('equal');
+        set(gca,'XTick',[]);
+        set(gca,'YTick',[]);
+        title('Lag between behavior and neural direction')
+        fixTicks
+
+        subtitle(['Trial ' num2str(iTrial)]);
+        fixTicks;
+
+        annotation('textbox', [0,0,1,1], 'string', data.fname, 'LineStyle', 'none');
+        
+        % save the plots as one single pdf file
+        filename = 'handVSneuralDirection_warped_allTrials';
+        saveFigure(gcf, data, filename, iTrial>1)
+
+        if strcmp(showFig, 'off')
+            close(f)
+        end
+
+        disp(['Saved Trial #' num2str(iTrial)])
+
+    end
+
+    disp('Done.')
+
+end
+
+function computeDecodedTrajectory(data, trials)
+% Work in progress: reconstruct the hand path of the given trials by
+% integrating the hand speed along the decoded (neural) direction, after
+% shifting the behavior by the OTL; plots actual (black) vs decoded (red)
+
+    for iTrial = trials
 
         OTL = data.correl.circ_rnrm.OTL(iTrial);
 
@@ -434,23 +348,13 @@ function computeDecodedTrajectory(data)
         hand_pos_decoded = [];
         hand_pos_decoded(1, :) = hand_pos_init;
         for iBin = 2:length(hand_dir_decoded)
-            hand_dir_rad = deg2rad(hand_dir_decoded(iBin-1));%deg2rad(hand_dir_shifted(iBin-1));%
+            hand_dir_rad = deg2rad(hand_dir_decoded(iBin-1)); % (use hand_dir_shifted to integrate the actual direction instead)
             hand_dx = hand_vel_shifted(iBin-1)*cos(hand_dir_rad)*data.neural_wbin;
             hand_dy = hand_vel_shifted(iBin-1)*sin(hand_dir_rad)*data.neural_wbin;
             hand_pos_decoded(iBin, 1) = hand_pos_decoded(iBin-1, 1) + hand_dx;
             hand_pos_decoded(iBin, 2) = hand_pos_decoded(iBin-1, 2) + hand_dy;
         end
 
-        % fig_fullscreen;
-        % subplot(1, 2, 1)
-        % plot(hand_pos_shifted(:, 1), hand_pos_shifted(:, 2), 'k.-')
-        % hold on 
-        % plotTarget(data);
-        % subplot(1, 2, 2)
-        % plot(hand_pos_decoded(:, 1), hand_pos_decoded(:, 2), 'k.-')
-        % hold on
-        % plotTarget(data);
-        % subtitle(['Trial : ' num2str(iTrial)])
 
         figure
         plot(hand_pos_shifted(:, 1), hand_pos_shifted(:, 2), 'k.-')

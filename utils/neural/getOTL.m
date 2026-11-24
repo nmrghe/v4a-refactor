@@ -1,13 +1,14 @@
-function data = getOTL(data)
+function data = getOTL(data, lag_max)
 %GETOTL optimal time lag (OTL) between the neural direction and the hand
 % direction on every trial.
 %
 % data = getOTL(data)
+% data = getOTL(data, lag_max) - lags between -lag_max and +lag_max s (default 1)
 %
 % On every trial, from 40 ms after the onset of target 2 (when directional
 % information appears in the neural data) to the time the last target is
 % reached, the hand direction (resampled on neural_t) is compared with the
-% neural direction shifted by lags between -1 and +1 s, using:
+% neural direction shifted by lags between -lag_max and +lag_max, using:
 % - circ_corr  : circular correlation (maximized)
 % - circ_rnorm : resultant length of the angular difference (maximized)
 % - circ_rmean : mean angular difference (|.| minimized)
@@ -23,7 +24,9 @@ function data = getOTL(data)
 % - correl.(measure).optimum   : [nTrial x 1] value of the optimum
 % - correl.(measure).rmean_OTL : [nTrial x 1] circ_rmean at that lag
 
-    lag_max = 1; % s
+    if nargin < 2
+        lag_max = 1; % s
+    end
     lags = -lag_max:data.neural_wbin:lag_max;
     nShift = lag_max/data.neural_wbin;
 
