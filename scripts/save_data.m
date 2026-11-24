@@ -4,7 +4,7 @@ function data = save_data(fname, array)
 % INPUT: 
 % - fname (string) is the data id (i.e., monkeydate-task)
 % - array (string): either 'm', 'v' or 'both'
-% example: savedata('j210702-land', 'm');
+% example: save_data('j210702-land', 'm');
 %
 % OUTPUT: fname.mat containing the following variables:
 % - behav_data [ntime x 16] and behav_times [ntime x 1] corresponding to
@@ -141,6 +141,8 @@ function data = save_data(fname, array)
 end
 
 function [codes, times] = readNEVdata(datapath, fname, session)
+% Event codes and times (s) of one sub-session from the NEV files of the
+% motor (m) and visual (v) systems, checking that they agree
     
     array = 'm';
     nev_m = openNEV([datapath fname '-' session '/' fname '-' array '-' session '.nev'], 'read', 'nosave', 'nomat');
@@ -187,6 +189,8 @@ function [codes, times] = readNEVdata(datapath, fname, session)
 end
 
 function [data, timeline] = readNS2data(datapath, fname, session)
+% Analog behavioral channels (1 kHz, NS2 file) of the last recording
+% segment of one sub-session, and their time stamps (s)
 
     array = 'm';
     ns = openNSx([datapath fname '-' session '/' fname '-' array '-' session '.ns2'], 'read');
@@ -210,6 +214,8 @@ function [data, timeline] = readNS2data(datapath, fname, session)
 end
 
 function [offsetNS6, durSecNS6] = readMETAdata(savepath, fname, session, array)
+% Offset and duration of a sub-session in the concatenated NS6 file given
+% to Kilosort2 (saved in <session>-<array>-<nnn>_ns6metadata.mat)
     path = [savepath fname '/' fname '-' array '_outputKS2/'];
     load([path '/' fname '-' array '-' session '_ns6metadata.mat'])
     offsetNS6 = offset;
@@ -291,6 +297,7 @@ function [ temp, ch ] = extracttemplateinfo( savepath, fname, array, ch_mapping)
 end
 
 function ch_map = define_ch_map(monkey)
+% [4 x 32] channel numbers of the visual arrays (rows: V1, V2, DP, 7a)
     
     if strcmp(monkey, 'j') || strcmp(monkey, 'y')
         
@@ -335,6 +342,7 @@ function ch_map = define_ch_map(monkey)
 end
 
 function ch_labels = label_ch_arrays(ch, chmap)  
+% Array (1-4) of every channel in ch, from the channel map chmap
     varrays = {'V1','V2','DP','7A'};
     nclust = size(ch.v, 1);
     for icl = 1:nclust
@@ -349,6 +357,7 @@ function ch_labels = label_ch_arrays(ch, chmap)
 end
 
 function event_dict = define_event_dict()
+% Names and codes of the task events
     
     event_dict.targ1on              = 20011;
     event_dict.targ1off             = 20010;
@@ -383,6 +392,8 @@ function event_dict = define_event_dict()
 end
 
 function params = get_task_params(event_codes, event_dict)
+% Task parameters sent as event codes after their 'pre' code (landing
+% times, reward duration, max reach time)
 
     params.landTimeCenter = double(event_codes(findEventIndex(event_dict.preLandTimeCenter, event_codes)+1));
     params.landTimePeriph = double(event_codes(findEventIndex(event_dict.preLandTimePeriph, event_codes)+1));

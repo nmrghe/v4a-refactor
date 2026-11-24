@@ -5,8 +5,17 @@ The folder is organized as follows:
 - data          : processed data, one subfolder per session (not synched on git)
 - docs          : documentation related to the project
 - utils         : functions used to process/compute the data
+  - `v4a_config.m` : all paths and the default list of sessions
+  - `io/`       : reading the raw task files (readNEV, preprocessV4A)
+  - `behavior/` : task structure, hand/eye signals, reaction times, saccades
+  - `neural/`   : GPFA, prep subspace, neural turns, initial conditions, IC manifold, PSTHs, dimensionality, neural vs hand direction
+  - `helpers/`  : small shared tools (loading/saving sessions, time indices, alignment times, bootstrap bounds, figure saving)
+  - `plotting/` : shared plotting helpers (mean + CI time course, vertical lines)
+  - `gpfa/`, `spikes/` : bundled third-party toolboxes
 - scripts       : scripts used to analyze/visualize the data (`scripts/archive` holds superseded versions)
 - figs          : figures resulting from "scripts" (not synched on git)
+
+Every function in `utils/` starts with a header that says what it computes, which `data` fields it REQUIRES and which fields it ADDS.
 
 ## SETUP
 1. Add `utils/` (with its subfolders) to the MATLAB path, e.g. `addpath(genpath('utils'))` from the repository root.
@@ -17,29 +26,51 @@ The folder is organized as follows:
 3. External dependencies that are **not** in this repository and must be on the MATLAB path:
    - Blackrock NPMK (`openNEV`, `openNSx`) and npy-matlab (`readNPY`) - only for `save_data`
    - CircStat (`circ_mean`, `circ_r`, `circ_corrcc`)
-   - `brewermap`, `phasemap`, `interparc`, `tightfig`, `ciplot` (MATLAB File Exchange)
+   - `brewermap`, `phasemap`, `interparc`, `interppolygon`, `tightfig`, `ciplot` (MATLAB File Exchange)
    - personal helpers: `ccc` (clear/close/clc), `fixTicks`, `fig_fullscreen`, `plotReg`, `center_subplot2x2_horizontal`
-   - toolboxes: Statistics & Machine Learning, Signal Processing, Image Processing, Mapping (`wrapTo360`)
+   - toolboxes: Statistics & Machine Learning, Signal Processing, Image Processing (`fitgeotform2d`, R2022b+), Mapping (`wrapTo360`)
 4. Third-party code bundled in `utils/`: `gpfa/` (Yu et al., GPFA toolbox; results are written to `data/gpfa_runs/`) and `spikes/` (cortex-lab spikes toolbox).
 
 ## PIPELINE
-Each step reads the output of the previous one (files in `data/<session>/`):
+Each step reads the output of the previous one (files in `data/<session>/`, loaded with `loadSession(session, stage)`):
 
 | Step | Script | Input | Output |
 |------|--------|-------|--------|
-| 1 | `save_data(session, array)` | raw nev/ns2/ns6 + KS2 outputs | `<session>.mat` |
-| 2 | `save_behavior` | `<session>.mat` | `<session>_behavior.mat` (task info, hand/eye kinematics, RT, saccades) |
-| 3 | `save_neural` | `<session>_behavior.mat` | `<session>_gpfa.mat` (GPFA factors, prep subspace, turns, IC manifold, PSTHs, PR, OTL) |
+| 1 | `save_data(session, array)` | raw nev/ns2/ns6 + KS2 outputs | `<session>.mat` (stage `'raw'`) |
+| 2 | `save_behavior` | `<session>.mat` | `<session>_behavior.mat` (stage `'behavior'`: task info, hand/eye kinematics, RT, saccades) |
+| 3 | `save_neural` | `<session>_behavior.mat` | `<session>_gpfa.mat` (stage `'gpfa'`: GPFA factors, prep subspace, turns, IC manifold, PSTHs, PR, OTL) |
 
 Partial updates without re-running a full step: `save_RT` (re-detects saccades in `_behavior.mat`), `append_neural` (recomputes the prep subspace and aligned states in `_gpfa.mat`).
 
-Everything else in `scripts/` loads `<session>_gpfa.mat` (or `_behavior.mat`) and produces figures in `figs/<session>/`:
-- `plot_behavior`, `plot_psth_raster`, `plot_dimensionality` : descriptive figures
-- `analysis_*` : one analysis per script (decoding hand vs neural direction, GLM, expansion/rotation, neural turns/velocity, RT vs initial conditions, manifold fit)
-- `video_neuralTraj_*` : videos of single-trial or trial-averaged neural trajectories
-- `load_session`, `test_saccade_detection`, `save_data_Julio` : utilities / quick checks
+## SCRIPTS
+Every script starts with a header describing what it does and the figures it produces, followed by a `%% Parameters` section (sessions, `savefig`, and `plots.<name> = true/false` flags for the optional figures), the main loop, and the local functions used only by that script.
 
-Figures are exported with `saveFigure(gcf, data, filename, append)` (pdf in `data.savepath` and a vectorized copy in `data.savepath/vectorized/`), after `setupFigDir(data)` has created the folders.
+| Script | What it does |
+|--------|--------------|
+| `plot_behavior` | hand speed/acceleration per trial, RT distributions, hand paths, eye heatmap |
+| `plot_psth_raster` | single-unit PSTHs + rasters and GPFA factors per condition, aligned to target or movement onset |
+| `plot_dimensionality` | participation ratio and variance explained over time |
+| `analysis_handVSneural_dir` | lag between neural (decoded) and hand direction; optional DTW and decoded hand path |
+| `analysis_decoding_mismatch` | decoding error along the hand path, data vs null |
+| `analysis_neuralVShandTurns` | synchrony between neural and hand turns |
+| `analysis_neural_velocity` | neural vs hand speed per trial, with their turns |
+| `analysis_expansion_rotation` | expansion (area) and scaling/rotation of the condition states over time |
+| `analysis_land_manifold` | goodness of fit of the IC manifold, for different predictors of the reach direction |
+| `analysis_correlRTvsIC` | does the baseline-to-IC distance predict the RT? |
+| `analysis_GLM_handVSneural` | (work in progress) GLM between hand direction and factors at different lags |
+| `analysis_handVSneural_instantdir` | (to do) |
+| `analysis_recording_sessions` | calendar of the recording sessions of a monkey |
+| `video_neuralTraj_singleTrial` | single-trial video; bottom panels = hand vs decoded direction + raster, or PC3/PC4 |
+| `video_neuralTraj_trialAvg` | condition-averaged video, in the prep subspace or in local PCs |
+| `load_session`, `test_saccade_detection`, `save_data_Julio` | utilities / quick checks |
+| `template_analysis` | starting point for a new analysis |
+
+Figures are exported with `saveFigure(gcf, data, filename, append)` (pdf in `data.savepath` and a vectorized copy in `data.savepath/vectorized/`), after `data = initFigureOutput(data, session, subfolder, savefig)` has set and created the folders.
+
+## ADDING AN ANALYSIS
+1. Copy `scripts/template_analysis.m` to `scripts/analysis_<name>.m`.
+2. Put computations that other scripts could reuse in `utils/behavior/` or `utils/neural/` as `data = getSomething(data, ...)`, with a header listing the fields it requires and adds (see e.g. `utils/neural/getOTL.m`). If the result should be stored with the session, call it from `save_neural` (or `append_neural`).
+3. Keep figure-specific code as local functions at the end of the script.
 
 ## DATA STRUCT
 data is a matlab struct with the following fields:
