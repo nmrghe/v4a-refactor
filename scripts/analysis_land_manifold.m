@@ -1,81 +1,60 @@
-% Test the goodness of fit of the neural manifold for the landing task
+%% ANALYSIS_LAND_MANIFOLD - goodness of fit of the IC manifold
+%
+% Loads data/<session>/<session>_gpfa.mat and, for every predictor of the
+% reach direction (target direction, hand direction at peak speed or at
+% peak acceleration, see getManifold), plots:
+% - IC_perTarg_predictions(_centerout) : ICs predicted by the manifold
+%   fitted on all movements (or on the center-out movement only) vs measured
+% - IC_manifold : measured ICs on top of the manifold
+% - manifold_fitting_comparison(2) : prediction error of the manifolds
+%   (landing task only)
+% and finally compares the prediction error across predictors
+% (manifold_fitting_handVStarget_dir). Figures are saved in
+% figs/<session>/neural/manifold/[<predictor>/] (if savefig).
 
-% Clear workspace
 ccc;
 cfg = v4a_config();
 
-% Load session of interest
-sessions = ...
-    {...
-    % 'j210702-land'
-    'y180911-land'
-    % 'y180410-codraw'
-    % 'j210805-codraw'
-    };
-
+%% Parameters
+sessions = {'y180911-land'}; % e.g. cfg.sessions
 savefig = 1;
+predictors = {'target'; 'maxVel'; 'maxAccel'};
 
-nSession = length(sessions);
-for iSession = 1:nSession
-    
+%% Run every session
+for iSession = 1:length(sessions)
     session = sessions{iSession};
-    load([cfg.datadir session '/' session '_gpfa.mat'])
+    data = loadSession(session, 'gpfa');
 
-    % Load session of interest
-    predictors = ...
-        {...
-        'target'
-        'maxVel'
-        'maxAccel'
-        };
-    
     nPredictor = length(predictors);
     for iPredictor = 1:nPredictor
+        % Refit the manifold with the reach directions given by this predictor
         data.predictor = predictors{iPredictor};
-    
-        % Setup everything for saving the figures
-        data.savepath = [cfg.figdir session '/neural/manifold/' data.predictor '/'];
-        data.savefig = savefig;
-        setupFigDir(data)
-        
-        % Plot the ICs with their predictions based only on center-out manifold
-        manifold = data.manifold_centerout;
-        filename = 'IC_perTarg_predictions_centerout';
-        figtitle = 'Manifold fitted to center-out only';
-        plotICperTarg(data, manifold, filename, figtitle)
-        
-        % Plot the ICs with their predictions based on manifold fitted to all
-        manifold = data.manifold;
-        filename = 'IC_perTarg_predictions';
-        figtitle = 'Manifold fitted to ALL targets';
-        plotICperTarg(data, manifold, filename, figtitle)
-        
-        % Plot the set of initial conditions along with the fitted manifold
+        data = getManifold(data);
+        data = initFigureOutput(data, session, ['neural/manifold/' data.predictor], savefig);
+
+        plotICperTarg(data, data.manifold_centerout, 'IC_perTarg_predictions_centerout', 'Manifold fitted to center-out only')
+        plotICperTarg(data, data.manifold, 'IC_perTarg_predictions', 'Manifold fitted to ALL targets')
         plotICmanifold(data)
-        
         if strcmp(data.task, 'land')
-            % Compute the fitting errors between predicted and actual ICs when using
-            % the manifold based on 1) center-out, 2) all targets, 3) shuffled control
             error_perCond{iPredictor} = plotManifoldFittingError(data);
         end
     end
-    
+
+    % Compare the predictors
     if strcmp(data.task, 'land')
         data.error_perCond = error_perCond;
-        % Setup everything for saving the figures
-        data.savepath = [cfg.figdir session '/neural/manifold/'];
-        setupFigDir(data)
+        data = initFigureOutput(data, session, 'neural/manifold', savefig);
         plotErrorAcrossPredictors(data, predictors);
     end
-
 end
 
 disp('Done.')
 
-
-%% Functions
+%% Local functions
 
 function plotErrorAcrossPredictors(data, predictors)
+% Mean residual error (+ 95% CI) of the IC predictions of the 2nd and 3rd
+% movements, for every predictor of the reach direction
     
     figure
     for iPredictor = 1:length(predictors)
@@ -103,6 +82,10 @@ function plotErrorAcrossPredictors(data, predictors)
 end
 
 function error_perCond = plotManifoldFittingError(data)
+% Error between the measured ICs (every bootstrap) and the ICs predicted by
+% the manifold fitted on all movements, on the center-out movement only, or
+% for shuffled directions. Returns the error of the full manifold for
+% every condition x movement [nCond x nMove]
 % Compute the residual error after fitting the manifold by measuring the
 % distance between predicted and actual IC for each condition (excluding
 % the center-out part since it is used to compute the manifold)
@@ -181,6 +164,9 @@ function error_perCond = plotManifoldFittingError(data)
 end
 
 function plotICperTarg(data, manifold, filename, figtitle)
+% One column per movement (+ all movements in the last column):
+% row 1: reach directions (unit circle), row 2: ICs predicted by the
+% manifold for these directions, row 3: measured ICs (every bootstrap + mean)
 
     fig_fullscreen; 
     offset = 0.03;
@@ -231,9 +217,6 @@ function plotICperTarg(data, manifold, filename, figtitle)
         fixTicks
         
         subplot(3, 4, 8+iMove) % third row for measured IC in neural space
-        % % Uncomment if want to plot variance across trials
-        % scatter(data.IC_per_trial{iMove}(:, 1), data.IC_per_trial{iMove}(:, 2), 10, data.cmap(data.cond, :), 'filled', 'MarkerFaceAlpha', 0.3)
-        % hold on
         for iCond = 1:data.nCond
             scatter(squeeze(data.IC{iMove}(iCond, 1, :)), squeeze(data.IC{iMove}(iCond, 2, :)), 10, data.cmap(iCond, :), 'filled', 'MarkerFaceAlpha', 0.3)
             hold on
@@ -265,12 +248,8 @@ function plotICperTarg(data, manifold, filename, figtitle)
 
     subplot(3, 4, 12) % also plot all targets third row
     for iMove = 1:data.nMove
-        % % Uncomment if want to plot variance across trials
-        % scatter(data.IC_per_trial{iMove}(:, 1), data.IC_per_trial{iMove}(:, 2), 10, data.cmap2(data.reach_dir(:, iMove)+1, :), 'filled', 'MarkerFaceAlpha', 0.3)
-        % hold on;
-        % Uncomment if want to plot the variance across bootstraps as well
         for iCond = 1:data.nCond
-            reach_dir = data.polygon_dir((iMove-1)*data.nCond+iCond);%mean(data.reach_dir(data.cond==iCond, iMove)); 
+            reach_dir = data.polygon_dir((iMove-1)*data.nCond+iCond);
             scatter(squeeze(data.IC{iMove}(iCond, 1, :)), squeeze(data.IC{iMove}(iCond, 2, :)), 10, data.cmap2(reach_dir+1, :), 'filled', 'MarkerFaceAlpha', 0.3)
             hold on
         end
@@ -285,17 +264,17 @@ function plotICperTarg(data, manifold, filename, figtitle)
     subtitle(figtitle);
     fixTicks;
 
-    annstr = sprintf('Behavioral space\n(Data)');%'Neural predictions'; % annotation text
+    annstr = sprintf('Behavioral space\n(Data)');
     annpos = [0 0.75 0.1 0.1]; % annotation position in figure coordinates
     ha = annotation('textbox',annpos,'string',annstr, 'FontSize', 14, 'LineStyle', 'none');
     ha.HorizontalAlignment = 'center';
 
-    annstr = sprintf('Neural space\n(Predictions)');%'Neural predictions'; % annotation text
+    annstr = sprintf('Neural space\n(Predictions)');
     annpos = [0 0.445 0.1 0.1]; % annotation position in figure coordinates
     ha = annotation('textbox',annpos,'string',annstr, 'FontSize', 14, 'LineStyle', 'none');
     ha.HorizontalAlignment = 'center';
 
-    annstr = sprintf('Neural space\n(Data)');%'Neural predictions'; % annotation text
+    annstr = sprintf('Neural space\n(Data)');
     annpos = [0 0.145 0.1 0.1]; % annotation position in figure coordinates
     ha = annotation('textbox',annpos,'string',annstr, 'FontSize', 14, 'LineStyle', 'none');
     ha.HorizontalAlignment = 'center';
@@ -308,17 +287,18 @@ function plotICperTarg(data, manifold, filename, figtitle)
 end
 
 function plotICmanifold(data)
+% Single-trial and condition-averaged ICs of all movements on top of the
+% IC manifold, colored by reach direction
     figure; 
     for iMove = 1:data.nMove        
         for iCond = 1:data.nCond
-            reach_dir = data.polygon_dir((iMove-1)*data.nCond+iCond);%mean(data.reach_dir(data.cond==iCond, iMove)); 
+            reach_dir = data.polygon_dir((iMove-1)*data.nCond+iCond);
             scatter(data.IC_per_trial{iMove}(data.cond==iCond, 1), data.IC_per_trial{iMove}(data.cond==iCond, 2), 10, data.cmap2(reach_dir+1, :), 'filled', 'MarkerFaceAlpha', 0.3)
             hold on
             scatter(nanmean(data.IC{iMove}(iCond, 1, :), 3), nanmean(data.IC{iMove}(iCond, 2, :), 3), 100, data.cmap2(reach_dir+1, :), 'filled')
             hold on
         end
         scatter(data.manifold(:, 1), data.manifold(:, 2), 10, data.cmap2, "filled")
-        % axis([-1.5 1.5 -0.6 0.6])
         colormap(data.cmap2); c = colorbar('Ticks',[0,0.25,0.5,0.75,1],...
         'TickLabels',{'0°','90°','180°','240°','360°'});
         c.FontSize = 10;

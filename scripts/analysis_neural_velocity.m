@@ -1,50 +1,46 @@
-% Investigate the relationship between the neural turns (i.e. when the
-% neural velocity is minimum) to the behavior
+%% ANALYSIS_NEURAL_VELOCITY - relation between neural turns (minima of
+% neural speed) and the behavior
+%
+% Loads data/<session>/<session>_gpfa.mat and, for every trial, plots the
+% hand speed (top) and the neural speed (bottom; speed of the 2D
+% trajectory in the prep subspace). Turns (speed minima) of each signal
+% are marked with red dots, and shown as red lines on the other signal.
+% Target onsets (-) and offsets (--) are shown as black lines.
+% Saved as one pdf page per trial in figs/<session>/neural/decoding/
+% neuralVShand_vel_per_trial.pdf (if savefig).
 
-% Clear workspace
 ccc;
 cfg = v4a_config();
 
-% Load session of interest
+%% Parameters
 sessions = cfg.sessions; % default list, see utils/v4a_config.m
-
 savefig = 1;
+showFig = 'off';
 
-nSession = length(sessions);
-for iSession = 1:nSession
-    
+%% Run every session
+for iSession = 1:length(sessions)
     session = sessions{iSession};
-    load([cfg.datadir session '/' session '_gpfa.mat'])
+    data = loadSession(session, 'gpfa');
+    data = initFigureOutput(data, session, 'neural/decoding', savefig);
 
-    % Setup everything for saving the figures
-    data.savepath = [cfg.figdir session '/neural/decoding/'];
-    data.savefig = savefig;
-    setupFigDir(data)
-
-    % figure; imagesc(data.neural_t, 1:data.nTrial, data.neural_turnId_singleTrial)
-
+    % Intervals between consecutive neural turns on every trial (not used further yet)
     for iTrial = 1:data.nTrial
         interTurnInterval{iTrial} = diff(data.neural_t(data.neural_turnId_singleTrial(iTrial, :)));
     end
 
-    showFig = 'off';
     plot_neural_velocity(data, showFig);
-
 end
 
 disp('Done.')
 
-
-% Functions
+%% Local functions
 
 function plot_neural_velocity(data, showFig)
-    
+% One page per trial: hand speed (top) and neural speed (bottom)
     for iTrial = 1:data.nTrial
-        
-        ind_hand_turns = find(data.hand_turnId_singleTrial(iTrial, :));
-        ind_neural_turns = find(data.neural_turnId_singleTrial(iTrial, :));
-
-        ind_hand_turns_behav_t= findIndex(data.neural_t(ind_hand_turns)', data.behav_t');
+        ind_hand_turns = find(data.hand_turnId_singleTrial(iTrial, :));     % in neural_t
+        ind_neural_turns = find(data.neural_turnId_singleTrial(iTrial, :)); % in neural_t
+        ind_hand_turns_behav_t = findIndex(data.neural_t(ind_hand_turns)', data.behav_t');
 
         figure('Visible', showFig);
         subplot(2, 1, 1)
@@ -52,18 +48,8 @@ function plot_neural_velocity(data, showFig)
         hold on
         plot(data.behav_t(ind_hand_turns_behav_t), data.hand_vel(iTrial, ind_hand_turns_behav_t), 'r.', 'markersize', 10)
         hold on
-        for ind_neural_turn = ind_neural_turns
-            xline(data.neural_t(ind_neural_turn), 'r-')
-            hold on
-        end
-        for iReach = 1:data.nReach+1 % for each reach
-            ind_targoff = findIndex(data.targoff_t(iTrial, iReach), data.behav_t);
-            xline(data.behav_t(ind_targoff), 'k--');
-            hold on
-            ind_targon = findIndex(data.targon_t(iTrial, iReach), data.behav_t);
-            xline(data.behav_t(ind_targon), 'k-');
-            hold on
-        end
+        markTimes(data.neural_t(ind_neural_turns))
+        markTaskEvents(data, iTrial)
         ylabel('Hand vel. (cm/s)');
         title(['Trial ' num2str(iTrial)])
         fixTicks;
@@ -74,18 +60,8 @@ function plot_neural_velocity(data, showFig)
         hold on
         plot(data.neural_t(ind_neural_turns), data.neural_vel(ind_neural_turns, iTrial), 'r.', 'markersize', 10)
         hold on
-        for ind_hand_turn = ind_hand_turns
-            xline(data.neural_t(ind_hand_turn), 'r-')
-            hold on
-        end
-        for iReach = 1:data.nReach+1 % for each reach
-            ind_targoff = findIndex(data.targoff_t(iTrial, iReach), data.behav_t);
-            xline(data.behav_t(ind_targoff), 'k--');
-            hold on
-            ind_targon = findIndex(data.targon_t(iTrial, iReach), data.behav_t);
-            xline(data.behav_t(ind_targon), 'k-');
-            hold on
-        end
+        markTimes(data.neural_t(ind_hand_turns))
+        markTaskEvents(data, iTrial)
         xlabel(['Time from target 1 on (s)'])
         ylabel('Neural vel. (a.u.)');
         fixTicks;
@@ -93,42 +69,25 @@ function plot_neural_velocity(data, showFig)
 
         annotation('textbox', [0,0,1,1], 'string', data.fname, 'LineStyle', 'none');
 
-        % save the plots as one single pdf file
-        filename = 'neuralVShand_vel_per_trial';
-        saveFigure(gcf, data, filename, iTrial>1)
-
+        saveFigure(gcf, data, 'neuralVShand_vel_per_trial', iTrial>1)
         disp(['Saved trial #' num2str(iTrial)])
     end
-
 end
 
-function plotTrace(data, trace, turnId, time, iTrial)
-    plot(time, trace(iTrial, :), 'k-', 'LineWidth', 1)
-    hold on
-    % for iMove = 1:data.nMove % for each submovement
-    %     ind_move = findIndex(data.move_t(iTrial, iMove), time);
-    %     plot(time(ind_move), trace(iTrial, ind_move), 'ko', 'markerfacecolor', 'w', 'Markersize', 4);
-    %     hold on;
-    %     ind_maxVel = findIndex(data.maxVel_t(iTrial, iMove), time);
-    %     plot(time(ind_maxVel), trace(iTrial, ind_maxVel), 'k.', 'Markersize', 12);
-    %     hold on;
-    %     ind_maxAccel = findIndex(data.maxAccel_t(iTrial, iMove), time);
-    %     plot(time(ind_maxAccel), trace(iTrial, ind_maxAccel), 'kx', 'Markersize', 6);
-    %     hold on;
-    % end
-    ind_turnId = findIndex(data.neural_t(find(turnId(iTrial, :)))', time);
-    plot(time(ind_turnId),  trace(iTrial, ind_turnId), 'k.', 'markersize', 10)
-    hold on;
-    for iReach = 1:data.nReach+1 % for each reach
-        ind_targoff = findIndex(data.targoff_t(iTrial, iReach), time);
-        plot(time(ind_targoff)*ones(size(min(0, min(trace(iTrial, :))):max(trace(iTrial, :)))), min(0, min(trace(iTrial, :))):max(trace(iTrial, :)), 'k--');
-        hold on;
-        ind_targon = findIndex(data.targon_t(iTrial, iReach), time);
-        plot(time(ind_targon)*ones(size(min(0, min(trace(iTrial, :))):max(trace(iTrial, :)))), min(0, min(trace(iTrial, :))):max(trace(iTrial, :)), 'k-');
-        hold on;
+function markTimes(times)
+% Red vertical line at every time
+    for t = times(:)'
+        xline(t, 'r-')
+        hold on
     end
-    xlabel(['Time from ' data.start_label ' (s)'])
-    title(['Trial ' num2str(iTrial)])
-    fixTicks;
-    axis([time(1) time(end) min(0, min(trace(iTrial, :))) max(trace(iTrial, :))])
+end
+
+function markTaskEvents(data, iTrial)
+% Black vertical lines at target offsets (--) and onsets (-)
+    for iReach = 1:data.nReach+1
+        xline(data.behav_t(findIndex(data.targoff_t(iTrial, iReach), data.behav_t)), 'k--');
+        hold on
+        xline(data.behav_t(findIndex(data.targon_t(iTrial, iReach), data.behav_t)), 'k-');
+        hold on
+    end
 end
