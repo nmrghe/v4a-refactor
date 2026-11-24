@@ -1,94 +1,41 @@
-% Test whether the distance between baseline state and IC manifold is
-% predictive of reactions times on condition and trial-basis
+%% ANALYSIS_CORRELRTVSIC - does the distance between the baseline neural
+% state and the initial condition (IC) predict the reaction time?
+%
+% Loads data/<session>/<session>_gpfa.mat and, for the center-out movement
+% (outlier and NaN RTs excluded), plots:
+% - mean RT (+ SEM) per reach direction
+% - mean distance between the baseline state (target 1 offset, projected in
+%   the prep subspace) and the single-trial IC, per reach direction
+% - baseline states and ICs in the prep subspace
+% - single-trial RT vs distance, with the regression line and correlation
 
-% % Clear workspace
-% ccc;
-
-% Load session of interest
-% session = 'j210805-codraw'; 
-session = 'y180410-codraw';
-% session = 'j210702-land';
-% session = 'y180911-land';
-
+ccc;
 cfg = v4a_config();
-% load([cfg.datadir session '/' session '_gpfa.mat'])
 
+%% Parameters
+session = 'y180410-codraw'; % 'j210805-codraw', 'y180410-codraw', 'j210702-land', 'y180911-land'
+
+%% Load and select the trials
+data = loadSession(session, 'gpfa');
 data.savefig = 0;
 
-ind_nooutlier = find(~isoutlier(data.RT(:, 1)));
-ind_nonan = find(~isnan(data.RT(:, 1)));
-ind2keep = intersect(ind_nooutlier, ind_nonan);
-
+ind2keep = intersect(find(~isoutlier(data.RT(:, 1))), find(~isnan(data.RT(:, 1))));
 RT = data.RT(ind2keep, 1);
 cond = data.cond(ind2keep);
 reach_dir = data.reach_dir(ind2keep, 1);
+reach_dir_perCond = arrayfun(@(iCond) mean(reach_dir(cond == iCond, 1)), 1:data.nCond);
 
-% Plot the RT per condition/direction to check with the correspondance in
-% neural data proximity of baseline state to initial condition
-for iCond = 1:data.nCond
-    RT_cond = RT(cond==iCond); % only center-out
-    RT_mean_perCond(iCond) = mean(RT_cond);
-    RT_sde_perCond(iCond) = std(RT_cond)/sqrt(length(RT_cond));
-    reach_dir_perCond(iCond) = mean(reach_dir(cond==iCond, 1));
-end
+%% RT per direction
+plotPerDirection(data, RT, cond, reach_dir_perCond, 'RT (s)', [0 0.5])
 
-offset = zeros(1, data.nCond);
-if strcmp(data.task, 'land')
-    offset = offset + 15*[-1 1 -1 1 -1 1 -1 1];
-end
-figure;
-for ii=1:2
-b{ii} = bar(reach_dir_perCond(ii:2:end)+offset(ii:2:end), RT_mean_perCond(ii:2:end), 0.4, 'facecolor', 'k');
-hold on
-errorbar(reach_dir_perCond(ii:2:end)+offset(ii:2:end), RT_mean_perCond(ii:2:end), RT_sde_perCond(ii:2:end), 'color', 'k', 'LineStyle', 'none', 'LineWidth', 1)
-% hold on
-b{ii}.FaceColor = 'flat';
-b{ii}.CData = data.cmap(ii:2:data.nCond, :);
-end
-xticks(unique(reach_dir_perCond));
-ylim([0 0.5])
-xlabel('Direction (°)')
-ylabel('RT (s)')
-title([data.fname])
-fixTicks
-
-% First project the baseline activity (and central target off) in 2D space
+%% Distance between the baseline state and the IC
 state_baseline = squeeze(data.factors.m(findIndex(0, data.neural_t), :, :))'; % trial x factor
-proj_baseline = (state_baseline-data.mean_prep)*data.coeff2D_prep;
+proj_baseline = (state_baseline - data.mean_prep)*data.coeff2D_prep;
+dist_baseline_IC = sqrt(sum((proj_baseline - data.IC_per_trial{1}).^2, 2));
+plotPerDirection(data, dist_baseline_IC(ind2keep), cond, reach_dir_perCond, 'Baseline state to IC distance (a.u.)', [])
 
-dist_baseline_IC = sqrt(sum((proj_baseline-data.IC_per_trial{1}).^2, 2));
-
-% Plot the RT per condition/direction to check with the correspondance in
-% neural data proximity of baseline state to initial condition
-dist_clean = dist_baseline_IC(ind2keep);
-for iCond = 1:data.nCond
-    dist_cond = dist_clean(cond==iCond); % only center-out
-    dist_mean_perCond(iCond) = mean(dist_cond);
-    dist_sde_perCond(iCond) = std(dist_cond)/sqrt(length(dist_cond));
-end
-
-offset = zeros(1, data.nCond);
-if strcmp(data.task, 'land')
-    offset = offset + 15*[-1 1 -1 1 -1 1 -1 1];
-end
+%% Baseline states and ICs in the prep subspace
 figure;
-for ii=1:2
-b{ii} = bar(reach_dir_perCond(ii:2:end)+offset(ii:2:end), dist_mean_perCond(ii:2:end), 0.4, 'facecolor', 'k');
-hold on
-errorbar(reach_dir_perCond(ii:2:end)+offset(ii:2:end), dist_mean_perCond(ii:2:end), dist_sde_perCond(ii:2:end), 'color', 'k', 'LineStyle', 'none', 'LineWidth', 1)
-% hold on
-b{ii}.FaceColor = 'flat';
-b{ii}.CData = data.cmap(ii:2:data.nCond, :);
-end
-xticks(unique(reach_dir_perCond));
-xlabel('Direction (°)')
-ylabel('RT (s)')
-title([data.fname])
-fixTicks
-
-
-
-figure; 
 scatter(proj_baseline(ind2keep, 1), proj_baseline(ind2keep, 2), 10, 'k', 'filled', 'MarkerFaceAlpha', 0.5)
 hold on
 scatter(mean(proj_baseline(ind2keep, 1)), mean(proj_baseline(ind2keep, 2)), 100, 'k', 'filled')
@@ -101,7 +48,7 @@ xlabel('PC1')
 ylabel('PC2')
 fixTicks
 
-
+%% Single-trial RT vs distance
 hFig = figure;
 plotReg(dist_baseline_IC(ind2keep), RT, hFig, 'k', 0, 1);
 hold on
@@ -114,3 +61,37 @@ xlim([0 inf])
 ylim([0 inf])
 title(['r = ' num2str(rho) ', p = ' num2str(pval)])
 fixTicks
+
+%% Local functions
+
+function plotPerDirection(data, values, cond, reach_dir_perCond, yLabel, yLim)
+% Bar plot of the mean (+ SEM) of values per condition, at the reach
+% direction of the condition (bars of adjacent conditions are offset by
+% 15 deg in the landing task to avoid overlaps)
+    for iCond = 1:data.nCond
+        v = values(cond == iCond);
+        mean_perCond(iCond) = mean(v);
+        sem_perCond(iCond) = std(v)/sqrt(length(v));
+    end
+    offset = zeros(1, data.nCond);
+    if strcmp(data.task, 'land')
+        offset = offset + 15*[-1 1 -1 1 -1 1 -1 1];
+    end
+    figure;
+    for ii = 1:2 % odd and even conditions
+        b{ii} = bar(reach_dir_perCond(ii:2:end)+offset(ii:2:end), mean_perCond(ii:2:end), 0.4, 'facecolor', 'k');
+        hold on
+        errorbar(reach_dir_perCond(ii:2:end)+offset(ii:2:end), mean_perCond(ii:2:end), sem_perCond(ii:2:end), ...
+            'color', 'k', 'LineStyle', 'none', 'LineWidth', 1)
+        b{ii}.FaceColor = 'flat';
+        b{ii}.CData = data.cmap(ii:2:data.nCond, :);
+    end
+    xticks(unique(reach_dir_perCond));
+    if ~isempty(yLim)
+        ylim(yLim)
+    end
+    xlabel('Direction (°)')
+    ylabel(yLabel)
+    title([data.fname])
+    fixTicks
+end

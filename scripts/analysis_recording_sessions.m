@@ -1,27 +1,26 @@
+%% ANALYSIS_RECORDING_SESSIONS - when were the sessions of a monkey recorded?
+%
+% Lists the session folders of the raw data (cfg.rawdir_v4a) and plots,
+% for every task, a histogram of the recording days (day 0 = first
+% session of the monkey). Saved as figs/<monkey>_recording_sessions.pdf.
+% Session folders are named <monkey><yymmdd>-<task>-<nnn>.
+
 ccc
 cfg = v4a_config();
 
-rootfolder = cfg.rawdir_v4a;
-
+%% Parameters
 monkey = 'y';
 tasks = {'-land'; '-draw'; '-codraw'};
+
+%% List the recording days of every task
+listdir = dir(cfg.rawdir_v4a);
 nTask = length(tasks);
-
-data.savepath = cfg.figdir;
-
-listdir = dir(rootfolder);
-nDir = length(listdir);
-
 for iTask = 1:nTask
     days = [];
-    task = tasks{iTask};
-    for iDir = 1:nDir
-        % If session folder matches the monkey and the task
-        if contains(listdir(iDir).name, task) && (listdir(iDir).name(1) == monkey)
-            YY = str2double(listdir(iDir).name(2:3));
-            MM = str2double(listdir(iDir).name(4:5));
-            DD = str2double(listdir(iDir).name(6:7));
-            D = datetime(2000+YY, MM, DD); % 
+    for iDir = 1:length(listdir)
+        name = listdir(iDir).name;
+        if contains(name, tasks{iTask}) && (name(1) == monkey)
+            D = datetime(2000+str2double(name(2:3)), str2double(name(4:5)), str2double(name(6:7)));
             days = [days; convertTo(D, 'datenum')];
         end
     end
@@ -30,11 +29,12 @@ for iTask = 1:nTask
     maxDays(iTask) = max(days);
 end
 
-f=fig_fullscreen;
+%% Plot
+fig_fullscreen;
 for iTask = 1:nTask
     subplot(nTask, 1, iTask)
-    histogram(daysPerTask{iTask}-min(minDays), 0:max(maxDays-minDays), 'FaceColor','k')
-    title([tasks{iTask}(2:end)])
+    histogram(daysPerTask{iTask}-min(minDays), 0:max(maxDays-minDays), 'FaceColor', 'k')
+    title(tasks{iTask}(2:end))
     xlim([0 800])
     ylim([0 5])
     fixTicks
@@ -44,6 +44,4 @@ ylabel('# Sessions')
 startdate = datetime(min(minDays), 'ConvertFrom', 'datenum');
 subtitle(['Monkey ' monkey ' - date 0 = ' char(startdate)])
 fixTicks;
-
-exportgraphics(gcf, [data.savepath monkey '_recording_sessions.pdf']);
-set(gcf, 'renderer', 'Painters');
+exportgraphics(gcf, [cfg.figdir monkey '_recording_sessions.pdf']);

@@ -1,38 +1,40 @@
-% Use a GLM to decode hand position based on lagged neural factors
+%% ANALYSIS_GLM_HANDVSNEURAL - (work in progress) encode the GPFA factors
+% from the hand direction with a GLM at different lags
+%
+% Loads data/<session>/<session>_gpfa.mat and fits, for every lag between
+% -lag_max and +lag_max, a GLM predicting each factor from the hand
+% direction; plots the deviance as a function of the lag.
+% NB: the positive-lag fit uses distribution '' and the negative-lag fit
+% 'Normal' (both with a log link), as in the original version.
 
-% Clear workspace
 ccc;
 cfg = v4a_config();
 
-% Load session of interest
-sessions = ...
-    {...
-    % 'j210702-land'
-    % 'y180911-land'
-    'y180410-codraw'
-    % 'j210805-codraw'
-    };
-
+%% Parameters
+sessions = {'y180410-codraw'}; % e.g. cfg.sessions
 savefig = 0;
+lag_max = 0.5; % s
 
-nSession = length(sessions);
-for iSession = 1:nSession
-    
+%% Run every session
+for iSession = 1:length(sessions)
     session = sessions{iSession};
-    load([cfg.datadir session '/' session '_gpfa.mat'])
-
-    lag_max = 0.5;
+    data = loadSession(session, 'gpfa');
     data = computeGLM_HandVSNeural_allTrial(data, lag_max);
-
 end
 
+%% Local functions
 
 function data = computeGLM_HandVSNeural_allTrial(data, lag_max)
+% For every lag (in neural bins, both signs), pool all trials and fit one
+% GLM per factor predicting the factor from [cos sin] of the hand
+% direction. Periods as in getOTL (40 ms after target 2 onset to the time
+% the last target is reached).
+% ADDS GLM.b_poslag/b_neglag{iShift} [nFactor x 3], GLM.dev_poslag/dev_neglag
+% [nShift x nFactor], GLM.dev [nLag x nFactor] and lags; plots the
+% deviance of every factor as a function of the lag
 
     lags = -lag_max:data.neural_wbin:lag_max; % in seconds
 
-    % Only use data following target 1 onset + 40 ms where they start to be
-    % meaningul direcitonal information in the neural data
     for iShift = 1:(lag_max/data.neural_wbin)
         
         data.factors_poslag{iShift} = [];
