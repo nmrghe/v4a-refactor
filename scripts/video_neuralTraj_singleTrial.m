@@ -366,7 +366,7 @@ function clust2keep = topModulatedUnits(data, nClust2keep)
     [~, ind_clust_pc1] = maxk(abs(data.gpfa_loadings.m(:, ind_fac_pc1)), nClust2keep);
     [~, ind_clust_pc2] = maxk(abs(data.gpfa_loadings.m(:, ind_fac_pc2)), nClust2keep);
     ind_clust = union(ind_clust_pc1, ind_clust_pc2);
-    clust2keep = data.gpfa_clust.m(ind_clust(1:nClust2keep));
+    clust2keep = data.gpfa_clust.m(ind_clust(1:min(nClust2keep, length(ind_clust))));
 end
 
 function plotRasterPanel(data, tr, fr, clust2keep, nClust2keep)
