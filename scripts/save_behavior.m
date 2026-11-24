@@ -35,8 +35,9 @@ for iSession = 1:nSession
     win = [-0.2, 0.2];
     data = getAlignedBehavior(data, start_code, stop_code, win);
 
-    % Compute reaction times
+    % Compute reaction times (and plot sanity-check figures)
     data = getReactionTimes(data);
+    plotReactionTimes(data);
 
     % Detect saccades on every trial
     data = getSaccades(data);
