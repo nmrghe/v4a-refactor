@@ -1,14 +1,9 @@
 % Clear workspace
 ccc;
+cfg = v4a_config();
 
 % Load session of interest
-sessions = ...
-    {...
-    'j210702-land'
-    'y180911-land'
-    'y180410-codraw'
-    'j210805-codraw'
-    };
+sessions = cfg.sessions; % default list, see utils/v4a_config.m
 
 savefig = 0;
 
@@ -18,16 +13,13 @@ for iSession = 1:nSession
     disp(['Plotting session #' num2str(iSession) ' of ' num2str(nSession)])
 
     session = sessions{iSession};
-    load(['../data/' session '/' session '_behavior.mat'])
+    load([cfg.datadir session '/' session '_behavior.mat'])
 
     
     % Setup everything for saving the figures
-    data.savepath = ['../figs/' session '/behavior/'];
+    data.savepath = [cfg.figdir session '/behavior/'];
     data.savefig = savefig;
-    if ~exist(data.savepath, 'dir') && data.savefig
-        mkdir(data.savepath)
-        mkdir([data.savepath '/vectorized'])
-    end 
+    setupFigDir(data)
      
     % Plot hand velocity and acceleration on every trial as single pdf
     % This takes a while to run so uncomment only when needed
@@ -81,15 +73,7 @@ function plotHandVelAccel(data, showFig)
 
         % save the plots as one single pdf file
         filename = 'hand_vel_accel_per_trial';
-        if data.savefig && iTrial==1
-            exportgraphics(gcf, [data.savepath filename '.pdf'])
-            set(gcf, 'renderer', 'Painters')
-            exportgraphics(gcf, [data.savepath 'vectorized/' filename '.pdf'])
-        elseif data.savefig && iTrial>1
-            exportgraphics(gcf, [data.savepath filename '.pdf'], 'Append', true)
-            set(gcf, 'renderer', 'Painters')
-            exportgraphics(gcf, [data.savepath 'vectorized/' filename '.pdf'], 'Append', true)
-        end
+        saveFigure(gcf, data, filename, iTrial>1)
 
         disp(['Saved trial #' num2str(iTrial)])
     end
@@ -151,11 +135,7 @@ function plotRTdistrib(data, showFig)
     
     % save the plots as a pdf file
     filename = 'RT_distribution';
-    if data.savefig
-        exportgraphics(gcf, [data.savepath filename '.pdf'])
-        set(gcf, 'renderer', 'Painters')
-        exportgraphics(gcf, [data.savepath 'vectorized/' filename '.pdf'])
-    end
+    saveFigure(gcf, data, filename)
 
 end
 
@@ -202,11 +182,7 @@ function plotHandTraj2D_centerout(data)
 
     % save the plots as a pdf file
     filename = 'hand2Dtraj_centerout';
-    if data.savefig
-        exportgraphics(gcf, [data.savepath filename '.pdf'])
-        set(gcf, 'renderer', 'Painters')
-        exportgraphics(gcf, [data.savepath 'vectorized/' filename '.pdf'])
-    end
+    saveFigure(gcf, data, filename)
 
 end
 
@@ -239,11 +215,7 @@ function plotHandTraj2D_perCond(data)
 
     % save the plots as a pdf file
     filename = 'hand2Dtraj_perCond';
-    if data.savefig
-        exportgraphics(gcf, [data.savepath filename '.pdf'])
-        set(gcf, 'renderer', 'Painters')
-        exportgraphics(gcf, [data.savepath 'vectorized/' filename '.pdf'])
-    end
+    saveFigure(gcf, data, filename)
 
 end
 
@@ -291,15 +263,7 @@ function plotHandTraj2D_perTrial(data)
         
         % save the plots as one single pdf file
         filename = 'hand2Dtraj_perTrial';
-        if data.savefig && iPlot==1
-            exportgraphics(gcf, [data.savepath filename '.pdf'])
-            set(gcf, 'renderer', 'Painters')
-            exportgraphics(gcf, [data.savepath 'vectorized/' filename '.pdf'])
-        elseif data.savefig && iPlot>1
-            exportgraphics(gcf, [data.savepath filename '.pdf'], 'Append', true)
-            set(gcf, 'renderer', 'Painters')
-            exportgraphics(gcf, [data.savepath 'vectorized/' filename '.pdf'], 'Append', true)
-        end
+        saveFigure(gcf, data, filename, iPlot>1)
 
         disp(['Saved trials #' num2str(((iPlot-1)*nTrialPerPlot + 1)) '-' num2str((iPlot*nTrialPerPlot))])
     end

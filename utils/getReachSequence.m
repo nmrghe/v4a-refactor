@@ -7,25 +7,25 @@ function data = getReachSequence(data)
     data.nTarg = length(data.header.target);
 
     % Find the TP for all trials
-    data.TP = double(data.event_codes(find_event_index_success(data.event_dict.preTP, data.event_codes, data.event_dict)+1));
+    data.TP = double(data.event_codes(findEventIndexSuccess(data.event_dict.preTP, data.event_codes, data.event_dict)+1));
     data.nTrial = size(data.TP, 1);
 
-    ind_start = find_event_index_success(data.event_dict.trialStart, data.event_codes, data.event_dict);
+    ind_start = findEventIndexSuccess(data.event_dict.trialStart, data.event_codes, data.event_dict);
     switch data.task
         case 'land'
             data.nReach = 3;
             data.nMove = 3;
-            ind_stop = find_event_index(data.event_dict.targ4off, data.event_codes); % use targ4off as stop trigger
+            ind_stop = findEventIndex(data.event_dict.targ4off, data.event_codes); % use targ4off as stop trigger
         case 'draw' 
             data.nReach = 6;
             data.nMove = 0;
-            ind_stop = find_event_index_success(data.event_dict.rew, data.event_codes, data.event_dict); % use reward as stop trigger
+            ind_stop = findEventIndexSuccess(data.event_dict.rew, data.event_codes, data.event_dict); % use reward as stop trigger
         case 'codraw'
             data.nReach = 6;
             data.nMove = 1;
-            ind_stop = find_event_index_success(data.event_dict.rew, data.event_codes, data.event_dict); % use reward as stop trigger
+            ind_stop = findEventIndexSuccess(data.event_dict.rew, data.event_codes, data.event_dict); % use reward as stop trigger
     end
-    ind_rew = find_event_index(data.event_dict.rew, data.event_codes);
+    ind_rew = findEventIndex(data.event_dict.rew, data.event_codes);
     
     if length(ind_start) ~= length(ind_stop)
         disp('Error - mismatch between start and stop indices')

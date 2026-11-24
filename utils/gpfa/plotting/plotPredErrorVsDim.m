@@ -25,7 +25,8 @@ function method = plotPredErrorVsDim(runIdx, kernSD, varargin)
 
   allMethods = {'pca', 'ppca', 'fa', 'gpfa'};
  
-  runDir = ['../data/gpfa_runs/' runIdx];
+  cfg = v4a_config();
+  runDir = [cfg.datadir 'gpfa_runs/' runIdx];
   %runDir = sprintf('mat_results/run%03d', runIdx);
   if ~isdir(runDir)
     fprintf('ERROR: %s does not exist.  Exiting...\n', runDir);

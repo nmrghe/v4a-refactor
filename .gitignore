@@ -1,0 +1,11 @@
+# Processed data and generated figures are not synced on git
+data/
+figs/
+
+# MATLAB autosave / editor files
+*.asv
+*.m~
+
+# macOS metadata
+.DS_Store
+Icon?

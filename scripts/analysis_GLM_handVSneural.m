@@ -2,6 +2,7 @@
 
 % Clear workspace
 ccc;
+cfg = v4a_config();
 
 % Load session of interest
 sessions = ...
@@ -18,7 +19,7 @@ nSession = length(sessions);
 for iSession = 1:nSession
     
     session = sessions{iSession};
-    load(['../data/' session '/' session '_gpfa.mat'])
+    load([cfg.datadir session '/' session '_gpfa.mat'])
 
     lag_max = 0.5;
     data = computeGLM_HandVSNeural_allTrial(data, lag_max);

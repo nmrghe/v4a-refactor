@@ -3,15 +3,10 @@
 
 % Clear workspace
 ccc;
+cfg = v4a_config();
 
 % Load session of interest
-sessions = ...
-    {...
-    'j210702-land'
-    'y180911-land'
-    'y180410-codraw'
-    'j210805-codraw'
-    };
+sessions = cfg.sessions; % default list, see utils/v4a_config.m
 
 savefig = 1;
 
@@ -19,15 +14,12 @@ nSession = length(sessions);
 for iSession = 1:nSession
     
     session = sessions{iSession};
-    load(['../data/' session '/' session '_gpfa.mat'])
+    load([cfg.datadir session '/' session '_gpfa.mat'])
 
     % Setup everything for saving the figures
-    data.savepath = ['../figs/' session '/neural/decoding/'];
+    data.savepath = [cfg.figdir session '/neural/decoding/'];
     data.savefig = savefig;
-    if ~exist(data.savepath, 'dir') && data.savefig
-        mkdir(data.savepath)
-        mkdir([data.savepath '/vectorized'])
-    end
+    setupFigDir(data)
 
     % figure; imagesc(data.neural_t, 1:data.nTrial, data.neural_turnId_singleTrial)
 
@@ -103,15 +95,7 @@ function plot_neural_velocity(data, showFig)
 
         % save the plots as one single pdf file
         filename = 'neuralVShand_vel_per_trial';
-        if data.savefig && iTrial==1
-            exportgraphics(gcf, [data.savepath filename '.pdf'])
-            set(gcf, 'renderer', 'Painters')
-            exportgraphics(gcf, [data.savepath 'vectorized/' filename '.pdf'])
-        elseif data.savefig && iTrial>1
-            exportgraphics(gcf, [data.savepath filename '.pdf'], 'Append', true)
-            set(gcf, 'renderer', 'Painters')
-            exportgraphics(gcf, [data.savepath 'vectorized/' filename '.pdf'], 'Append', true)
-        end
+        saveFigure(gcf, data, filename, iTrial>1)
 
         disp(['Saved trial #' num2str(iTrial)])
     end

@@ -3,6 +3,7 @@
 
 % Clear workspace
 ccc;
+cfg = v4a_config();
 
 % Load session of interest
 % session = 'j210702-land';
@@ -10,15 +11,12 @@ ccc;
 session = 'y180410-codraw';
 % session = 'j210805-codraw';
 
-load(['../data/' session '/' session '_gpfa.mat'])
+load([cfg.datadir session '/' session '_gpfa.mat'])
 
 % Setup everything for saving the figures
-data.savepath = ['../figs/' session '/neural/'];
+data.savepath = [cfg.figdir session '/neural/'];
 data.savefig = 1;
-if ~exist(data.savepath, 'dir') && data.savefig
-    mkdir(data.savepath)
-    mkdir([data.savepath '/vectorized'])
-end 
+setupFigDir(data)
 visible = 'off'; % if wants to plot and see every time frame
 
 alpha_val = 0.5; % value for transparency

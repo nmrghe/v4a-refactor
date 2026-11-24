@@ -10,7 +10,6 @@ function data = readNEV(dataPath, session, array, data)
 % codeLib.mat
 % NPMK library from blackrock (openNEV.mat)
 
-
 %**************************************************************************
 %**************************************************************************
 %              EVENT DECODING
@@ -52,7 +51,6 @@ elseif strcmpi(array, 'v')
 else
     error('Wrong array')
 end
-
 
 % We check if the clock was reset (because of synchro between systems)
 % For this we first compute the interval between all the timestamps
@@ -209,71 +207,6 @@ data.header.range.L2anglemax = rangeTableCode(19,2);
 data.header.range.L2anglemin = rangeTableCode(20,2);
 
 clear rangeTableTMP rangeTableCode
-
-% %**************************************************************************
-% % Get trial times
-% %**************************************************************************
-% % Look for the event code that corresponds to the start of the trials
-% startIndex = find(events(:,1) == 65101);
-% trialStartTMP = events(startIndex,2);
-% % Look for the event code that corresponds to the end of the trials
-% endIndex = find(events(:,1) == 65100);
-% trialEnd = events(endIndex,2);
-% 
-% % Take the N firsts trial start code that correspond to the trial end to
-% % make sure we don't have an incomplete trial
-% trialStart = trialStartTMP(1:size(trialEnd,1));
-% 
-% % Compute the trial duration
-% trialDuration = trialEnd - trialStart;
-% 
-% % For each trial
-% for i = 1:1:size(trialStart,1)
-%     % We store in the structure the timestamp of the start of the trial
-%     data.trials(i).events.experiment.startTime = trialStart(i);
-%     % The timestamp of the end of the trial
-%     data.trials(i).events.experiment.endTime = trialEnd(i);
-%     % The trial duration
-%     data.trials(i).events.experiment.trialDuration = trialDuration(i);
-%     % The trial number
-%     data.trials(i).events.experiment.trialNumber = i;
-%     % A structure with all the event codes
-%     % Labels
-%     data.trials(i).events.experiment.eventCodes.values = events(startIndex(i):endIndex(i),1);
-%     data.trials(i).events.experiment.eventCodes.labels = eventLabels(startIndex(i):endIndex(i),1);
-% 
-%     % I also save in the events the timestamps of the events expressed in
-%     % different timelines:
-%     %   Timestamps in 30th of a ms from the beguining of the experiment
-%     data.trials(i).events.experiment.eventCodes.experimentTimeStamps = events(startIndex(i):endIndex(i),2);
-%     %   Timestamps in 30th of a ms from the beguining of the trial
-%     data.trials(i).events.experiment.eventCodes.trialTimeStamps = events(startIndex(i):endIndex(i),2) - data.trials(i).events.experiment.startTime;    
-% end
-% 
-% % Extract the number of unsuccessful attempts before the sequence is good
-% centralTargetOnCode = codeLib.codeLib{strcmp('Target_1_ON', codeLib.codeLib(:,2)), 1};
-% % for each trial
-% for i = 1:1:size(data.trials,2)
-%     % Count how many times the central target has been turned on
-%     data.trials(i).behavior.attemptsNumber = sum(data.trials(i).events.experiment.eventCodes.values == centralTargetOnCode);
-%     % And take the timestamp of the last central target onset as the
-%     % begining of the good sequence
-%     data.trials(i).events.goodSequenceStart = data.trials(i).events.experiment.eventCodes.trialTimeStamps(find(data.trials(i).events.experiment.eventCodes.values == centralTargetOnCode, 1, 'last'));    
-% end
-% 
-% % Read in the metadata for each trial which protocol was used in this trial
-% startTPIDCode = codeLib.codeLib{strcmp('Current_TP_Index_ON', codeLib.codeLib(:,2)), 1};
-% stopTPIDCode = codeLib.codeLib{strcmp('Current_TP_Index_OFF', codeLib.codeLib(:,2)), 1};
-% for i = 1:1:size(data.trials,2)
-%     firstCodeAfterTPIDon = data.trials(i).events.experiment.eventCodes.values(find(data.trials(i).events.experiment.eventCodes.values == startTPIDCode)+1);
-%     lastCodeBeforeTPIDoff = data.trials(i).events.experiment.eventCodes.values(find(data.trials(i).events.experiment.eventCodes.values == stopTPIDCode)-1);
-%     if firstCodeAfterTPIDon == lastCodeBeforeTPIDoff
-%         data.trials(i).events.experiment.trialProtocol = firstCodeAfterTPIDon;
-%     else
-%         data.trials(i).events.experiment.trialProtocol = -1;
-%     end
-% end
-
 
 disp('Completed Read NEV');
 

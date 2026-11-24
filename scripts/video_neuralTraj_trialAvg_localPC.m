@@ -4,15 +4,10 @@
 
 % Clear workspace
 ccc;
+cfg = v4a_config();
 
 % Load session of interest
-sessions = ...
-    {...
-    'j210702-land'
-    'y180911-land'
-    'y180410-codraw'
-    'j210805-codraw'
-    };
+sessions = cfg.sessions; % default list, see utils/v4a_config.m
 
 savefig = 1;
 vid_extension = 'Motion JPEG AVI'; %'MPEG-4'; %  
@@ -21,15 +16,12 @@ nSession = length(sessions);
 for iSession = 1:nSession
     
     session = sessions{iSession};
-    load(['../data/' session '/' session '_gpfa.mat'])
+    load([cfg.datadir session '/' session '_gpfa.mat'])
 
     % Setup everything for saving the figures
-    data.savepath = ['../figs/' session '/neural/'];
+    data.savepath = [cfg.figdir session '/neural/'];
     data.savefig = savefig;
-    if ~exist(data.savepath, 'dir') && data.savefig
-        mkdir(data.savepath)
-        mkdir([data.savepath '/vectorized'])
-    end 
+    setupFigDir(data)
     
     visible = 'off'; % if wants to plot and see every time frame
     

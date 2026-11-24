@@ -39,11 +39,13 @@ function result = neuralTraj(runIdx, dat, varargin)
   extraOpts     = assignopts(who, varargin);
 
   fprintf('\n---------------------------------------\n');
-  if ~isdir('../data/gpfa_runs/')
-    mkdir('../data/gpfa_runs/');
+  cfg = v4a_config();
+  gpfaRunsDir = [cfg.datadir 'gpfa_runs/'];
+  if ~isdir(gpfaRunsDir)
+    mkdir(gpfaRunsDir);
   end
   % Make a directory for this runIdx if it doesn't already exist
-  runDir = ['../data/gpfa_runs/' runIdx];
+  runDir = [gpfaRunsDir runIdx];
   %runDir = sprintf('mat_results/run%03d', runIdx);
   if isdir(runDir)
     fprintf('Using existing directory %s...\n', runDir);

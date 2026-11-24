@@ -10,7 +10,8 @@ session = 'y180410-codraw';
 % session = 'j210702-land';
 % session = 'y180911-land';
 
-% load(['../data/' session '/' session '_gpfa.mat'])
+cfg = v4a_config();
+% load([cfg.datadir session '/' session '_gpfa.mat'])
 
 data.savefig = 0;
 

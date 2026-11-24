@@ -2,6 +2,7 @@
 
 % Clear workspace
 ccc;
+cfg = v4a_config();
 
 % Load session of interest
 sessions = ...
@@ -18,7 +19,7 @@ nSession = length(sessions);
 for iSession = 1:nSession
     
     session = sessions{iSession};
-    load(['../data/' session '/' session '_gpfa.mat'])
+    load([cfg.datadir session '/' session '_gpfa.mat'])
 
     % Load session of interest
     predictors = ...
@@ -33,12 +34,9 @@ for iSession = 1:nSession
         data.predictor = predictors{iPredictor};
     
         % Setup everything for saving the figures
-        data.savepath = ['../figs/' session '/neural/manifold/' data.predictor '/'];
+        data.savepath = [cfg.figdir session '/neural/manifold/' data.predictor '/'];
         data.savefig = savefig;
-        if ~exist(data.savepath, 'dir') && data.savefig
-            mkdir(data.savepath)
-            mkdir([data.savepath '/vectorized'])
-        end
+        setupFigDir(data)
         
         % Plot the ICs with their predictions based only on center-out manifold
         manifold = data.manifold_centerout;
@@ -65,11 +63,8 @@ for iSession = 1:nSession
     if strcmp(data.task, 'land')
         data.error_perCond = error_perCond;
         % Setup everything for saving the figures
-        data.savepath = ['../figs/' session '/neural/manifold/'];
-        if ~exist(data.savepath, 'dir') && data.savefig
-            mkdir(data.savepath)
-            mkdir([data.savepath '/vectorized'])
-        end
+        data.savepath = [cfg.figdir session '/neural/manifold/'];
+        setupFigDir(data)
         plotErrorAcrossPredictors(data, predictors);
     end
 
@@ -146,11 +141,7 @@ function error_perCond = plotManifoldFittingError(data)
 
     % save the plots as a pdf file
     filename = 'manifold_fitting_comparison';
-    if data.savefig
-        exportgraphics(gcf, [data.savepath filename '.pdf'])
-        set(gcf, 'renderer', 'Painters')
-        exportgraphics(gcf, [data.savepath 'vectorized/' filename '.pdf'])
-    end
+    saveFigure(gcf, data, filename)
 
     % Plot the results a bit differently showing chance level and best
     % possible level
@@ -185,11 +176,7 @@ function error_perCond = plotManifoldFittingError(data)
 
     % save the plots as a pdf file
     filename = 'manifold_fitting_comparison2';
-    if data.savefig
-        exportgraphics(gcf, [data.savepath filename '.pdf'])
-        set(gcf, 'renderer', 'Painters')
-        exportgraphics(gcf, [data.savepath 'vectorized/' filename '.pdf'])
-    end
+    saveFigure(gcf, data, filename)
     
 end
 
@@ -316,11 +303,7 @@ function plotICperTarg(data, manifold, filename, figtitle)
     annotation('textbox', [0,0,1,1], 'string', data.fname, 'LineStyle', 'none');
 
     % save the plots as a pdf file
-    if data.savefig
-        exportgraphics(gcf, [data.savepath filename '.pdf'])
-        set(gcf, 'renderer', 'Painters')
-        exportgraphics(gcf, [data.savepath 'vectorized/' filename '.pdf'])
-    end
+    saveFigure(gcf, data, filename)
 
 end
 
@@ -349,9 +332,5 @@ function plotICmanifold(data)
 
     % save the plots as a pdf file
     filename = 'IC_manifold';
-    if data.savefig
-        exportgraphics(gcf, [data.savepath filename '.pdf'])
-        set(gcf, 'renderer', 'Painters')
-        exportgraphics(gcf, [data.savepath 'vectorized/' filename '.pdf'])
-    end 
+    saveFigure(gcf, data, filename)
 end

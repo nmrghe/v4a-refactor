@@ -2,15 +2,10 @@
 
 % Clear workspace
 ccc;
+cfg = v4a_config();
 
 % Load session of interest
-sessions = ...
-    {...
-    'j210702-land'
-    'y180911-land'
-    'y180410-codraw'
-    'j210805-codraw'
-    };
+sessions = cfg.sessions; % default list, see utils/v4a_config.m
 
 savefig = 1;
 
@@ -18,15 +13,12 @@ nSession = length(sessions);
 for iSession = 1:nSession
 
     session = sessions{iSession};
-    load(['../data/' session '/' session '_gpfa.mat'])
+    load([cfg.datadir session '/' session '_gpfa.mat'])
 
     % Setup everything for saving the figures
-    data.savepath = ['../figs/' session '/neural/expansion/'];
+    data.savepath = [cfg.figdir session '/neural/expansion/'];
     data.savefig = savefig;
-    if ~exist(data.savepath, 'dir') && data.savefig
-        mkdir(data.savepath)
-        mkdir([data.savepath '/vectorized'])
-    end
+    setupFigDir(data)
 
     % Compute the polygon area made by the 2D neural states across conditions
     % aligned to target and movement onset
@@ -100,11 +92,7 @@ function plotNeuralArea(data, display)
 
     % save the plots as a pdf file
     filename = 'neural_area_alignedMoveTarg';
-    if data.savefig
-        exportgraphics(gcf, [data.savepath filename '.pdf'])
-        set(gcf, 'renderer', 'Painters')
-        exportgraphics(gcf, [data.savepath 'vectorized/' filename '.pdf'])
-    end
+    saveFigure(gcf, data, filename)
 end 
 
 function data = computeNeuralArea(data, alignment)
@@ -184,41 +172,6 @@ function data = computeScalingRotation(data, alignment)
     end
 
 end
-
-% function data = computeScalingRotation(data, alignment)
-% % Compute the PC space explaining cross-cond variance at time t and then
-% % project data at the time t and t+1 to check rotation/scaling
-%     nNext = 1;
-%     for iMove = 1:data.nMove
-%         vec_t = data.factors_perTarg_t.(alignment);
-%         for iTime = 1:length(vec_t)-nNext % for every time point 
-%             % get the factors associated with all conditions and apply pca
-%             % across conditions
-%             factors_at_tt = squeeze(data.factors_perTarg.m.(alignment){iMove}(iTime, :, :))'; % cond x factor
-%             factors_at_next_tt = squeeze(data.factors_perTarg.m.(alignment){iMove}(iTime+nNext, :, :))'; % cond x factor
-%             mean_factors_at_tt = mean(factors_at_tt); % 1 x factor
-%             coeff = pca(factors_at_tt); % factor x pc
-%             % and now project every bootstrapped factors onto top 2 PCs            
-%             for iCond = 1:data.nCond
-%                 M = squeeze(data.factors_perTarg_bootstrap.m.(alignment){iMove}{iCond}(iTime, :, :))'; % bootstrap x factor
-%                 proj_factors_at_tt(:, :, iCond) = (M-mean_factors_at_tt)*coeff(:, 1:2); % project onto 2D space (bootstrap x 2 x cond)
-%                 N = squeeze(data.factors_perTarg_bootstrap.m.(alignment){iMove}{iCond}(iTime+nNext, :, :))'; % bootstrap x factor
-%                 proj_factors_at_next_tt(:, :, iCond) = (N-mean_factors_at_tt)*coeff(:, 1:2); % project onto 2D space (bootstrap x 2 x cond)
-%             end
-%             proj_factors_at_tt = permute(proj_factors_at_tt, [3 2 1]); % cond x 2 x bootstrap
-%             proj_factors_at_next_tt = permute(proj_factors_at_next_tt, [3 2 1]); % cond x 2 x bootstrap
-%             for iBoot = 1:data.nBootstrap
-%                 proj_factors_curr_t = proj_factors_at_tt(:, :, iBoot); % nCond x 2
-%                 proj_factors_next_t = proj_factors_at_next_tt(:, :, iBoot); % nCond x 2
-%                 [~, ~, transform] = procrustes(proj_factors_next_t, proj_factors_curr_t);
-%                 data.neural_scaling.(alignment){iMove}(iTime, iBoot) = transform.b;
-%                 data.neural_translation.(alignment){iMove}(iTime, :, iBoot) = transform.c(1, :);
-%                 data.neural_rotation.(alignment){iMove}(iTime, iBoot) = atan2(transform.T(2,1), transform.T(1,1));
-%             end
-%         end
-%     end
-% 
-% end
 
 function plotScalingRotation(data, iMove)
 
@@ -315,11 +268,7 @@ function plotScalingRotation(data, iMove)
 
     % save the plots as a pdf file
     filename = 'neural_rotation_scaling_alignedMoveTarg';
-    if data.savefig
-        exportgraphics(gcf, [data.savepath filename '.pdf'])
-        set(gcf, 'renderer', 'Painters')
-        exportgraphics(gcf, [data.savepath 'vectorized/' filename '.pdf'])
-    end
+    saveFigure(gcf, data, filename)
 
 end
 
@@ -342,53 +291,3 @@ function xlim_alignedMove = set_axislim(data)
     end
     
 end
-
-% function plotScalingRotation(data, alignment)
-% 
-%     fig_fullscreen;
-%     for iMove = 1:data.nMove
-%         subplot(3, data.nMove, iMove)
-%         rotation_neural = data.neural_rotation.(alignment){iMove};
-%         plot(data.factors_perTarg_t.(alignment)(1:size(rotation_neural, 1)), rad2deg(circ_mean(rotation_neural, [], 2)), 'k-')
-%         hold on
-%         rotation_neural_sorted = sort(rotation_neural, 2);
-%         ciplot(rad2deg(rotation_neural_sorted(:, 2)), rad2deg(rotation_neural_sorted(:, end-1)), data.factors_perTarg_t.(alignment)(1:size(rotation_neural, 1)), 'k')
-%         hold on
-%         plot(data.factors_perTarg_t.(alignment)(1:size(rotation_neural, 1)), zeros(size(data.factors_perTarg_t.(alignment)(1:size(rotation_neural, 1)))), 'r--')
-%         xlim([data.factors_perTarg_t.(alignment)(1) data.factors_perTarg_t.(alignment)(size(rotation_neural, 1))])
-%         xlabel(['Time from ' alignment(8:end) ' onset (s)'])
-%         ylabel('Neural rotation (a.u.)')
-%         ylim([-20 60])
-%         title(['Target ' num2str(iMove)])
-%         fixTicks
-% 
-%         subplot(3, data.nMove, data.nMove+iMove)
-%         scaling_neural = data.neural_scaling.(alignment){iMove};
-%         plot(data.factors_perTarg_t.(alignment)(1:size(rotation_neural, 1)), nanmean(scaling_neural, 2), 'k-')
-%         hold on
-%         scaling_neural_sorted = sort(scaling_neural, 2);
-%         ciplot(scaling_neural_sorted(:, 2), scaling_neural_sorted(:, end-1), data.factors_perTarg_t.(alignment)(1:size(rotation_neural, 1)), 'k')
-%         hold on
-%         plot(data.factors_perTarg_t.(alignment)(1:size(rotation_neural, 1)), ones(size(data.factors_perTarg_t.(alignment)(1:size(rotation_neural, 1)))), 'r--')
-%         xlim([data.factors_perTarg_t.(alignment)(1) data.factors_perTarg_t.(alignment)(size(rotation_neural, 1))])
-%         xlabel(['Time from ' alignment(8:end) ' onset (s)'])
-%         ylabel('Neural scaling (a.u.)')
-%         title(['Target ' num2str(iMove)])
-%         fixTicks
-% 
-%         subplot(3, data.nMove, 2*data.nMove+iMove)
-%         translation_neural = squeeze(mean(data.neural_translation.(alignment){iMove}, 2));
-%         plot(data.factors_perTarg_t.(alignment)(1:size(rotation_neural, 1)), nanmean(translation_neural, 2), 'k-')
-%         hold on
-%         translation_neural_sorted = sort(translation_neural, 2);
-%         ciplot(translation_neural_sorted(:, 2), translation_neural_sorted(:, end-1), data.factors_perTarg_t.(alignment)(1:size(rotation_neural, 1)), 'k')
-%         hold on
-%         plot(data.factors_perTarg_t.(alignment)(1:size(rotation_neural, 1)), zeros(size(data.factors_perTarg_t.(alignment)(1:size(rotation_neural, 1)))), 'r--')
-%         xlim([data.factors_perTarg_t.(alignment)(1) data.factors_perTarg_t.(alignment)(size(rotation_neural, 1))])
-%         xlabel(['Time from ' alignment(8:end) ' onset (s)'])
-%         ylabel('Neural translation (a.u.)')
-%         title(['Target ' num2str(iMove)])
-%         fixTicks
-%     end
-% 
-% end

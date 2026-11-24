@@ -3,6 +3,7 @@
 
 % Clear workspace
 ccc;
+cfg = v4a_config();
 
 % Load session of interest
 session = 'j210805-codraw'; 
@@ -10,7 +11,7 @@ session = 'j210805-codraw';
 % session = 'j210702-land';
 % session = 'y180911-land';
 
-load(['../data/' session '/' session '_gpfa.mat'])
+load([cfg.datadir session '/' session '_gpfa.mat'])
 
 data.savefig = 0;
 

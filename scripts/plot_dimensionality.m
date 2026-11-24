@@ -2,15 +2,10 @@
 
 % Clear workspace
 ccc;
+cfg = v4a_config();
 
 % Load session of interest
-sessions = ...
-    {...
-    'j210702-land'
-    'y180911-land'
-    'y180410-codraw'
-    'j210805-codraw'
-    };
+sessions = cfg.sessions; % default list, see utils/v4a_config.m
 
 savefig = 1;
 
@@ -18,15 +13,12 @@ nSession = length(sessions);
 for iSession = 1:nSession
     
     session = sessions{iSession};
-    load(['../data/' session '/' session '_gpfa.mat'])
+    load([cfg.datadir session '/' session '_gpfa.mat'])
 
     % Setup everything for saving the figures
-    data.savepath = ['../figs/' session '/neural/dimensionality/'];
+    data.savepath = [cfg.figdir session '/neural/dimensionality/'];
     data.savefig = savefig;
-    if ~exist(data.savepath, 'dir') && data.savefig
-        mkdir(data.savepath)
-        mkdir([data.savepath '/vectorized'])
-    end 
+    setupFigDir(data)
     
     % Plot participation ratio
     plotPaticipationRatio(data)
@@ -84,11 +76,7 @@ function plotVarExplained(data, nPCs_max)
 
     % save the plots as a pdf file
     filename = ['varexplained_perPC_top' num2str(nPCs_max) 'PCs'];
-    if data.savefig
-        exportgraphics(gcf, [data.savepath filename '.pdf'])
-        set(gcf, 'renderer', 'Painters')
-        exportgraphics(gcf, [data.savepath 'vectorized/' filename '.pdf'])
-    end
+    saveFigure(gcf, data, filename)
 end
 
 
@@ -142,11 +130,7 @@ function plotVarExplained_nPCs(data, nPCs)
 
     % save the plots as a pdf file
     filename = ['varexplained_cumulative_top' num2str(nPCs) 'PCs'];
-    if data.savefig
-        exportgraphics(gcf, [data.savepath filename '.pdf'])
-        set(gcf, 'renderer', 'Painters')
-        exportgraphics(gcf, [data.savepath 'vectorized/' filename '.pdf'])
-    end
+    saveFigure(gcf, data, filename)
 end
 
 function plotPaticipationRatio(data)
@@ -193,9 +177,5 @@ function plotPaticipationRatio(data)
 
     % save the plots as a pdf file
     filename = ['participationRatio'];
-    if data.savefig
-        exportgraphics(gcf, [data.savepath filename '.pdf'])
-        set(gcf, 'renderer', 'Painters')
-        exportgraphics(gcf, [data.savepath 'vectorized/' filename '.pdf'])
-    end
+    saveFigure(gcf, data, filename)
 end

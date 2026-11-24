@@ -36,18 +36,20 @@ function data = save_data(fname, array)
     
     % Locate where to access the nev ns2 ns6 files 
     % (root folder changes slightly depending on the task)
+    % (all paths are defined in utils/v4a_config.m)
+    cfg = v4a_config();
     task = fname(9:end);
     if strcmp(task, 'land') || strcmp(task, 'draw') || strcmp(task, 'codraw')
-        datapath = '/Volumes/work/comco/congloue/data/Vision4Action/DataV4A/';
+        datapath = cfg.rawdir_v4a;
     elseif strcmp(task, 'cout')
-        datapath = ['/Volumes/work/comco/congloue/data/DataCenterOut/' fname '/'];
+        datapath = [cfg.rawdir_cout fname '/'];
     else 
         error('Wrong task name.')
     end
     
     % Locate where the data will be saved. This is also where the
     % subfolders of the KS2 outputs and the metadata were placed
-    savepath = '/Volumes/work/comco/meirhaeghe.n/v4a/data/';
+    savepath = cfg.ks2dir;
     
     % list all subfolders in root data folder and select those
     % corresponding to the current date
@@ -382,9 +384,9 @@ end
 
 function params = get_task_params(event_codes, event_dict)
 
-    params.landTimeCenter = double(event_codes(find_event_index(event_dict.preLandTimeCenter, event_codes)+1));
-    params.landTimePeriph = double(event_codes(find_event_index(event_dict.preLandTimePeriph, event_codes)+1));
-    params.rewDur = double(event_codes(find_event_index(event_dict.preRewDur, event_codes)+1));
-    params.maxReachTime = double(event_codes(find_event_index(event_dict.preMaxReachTime, event_codes)+1));
+    params.landTimeCenter = double(event_codes(findEventIndex(event_dict.preLandTimeCenter, event_codes)+1));
+    params.landTimePeriph = double(event_codes(findEventIndex(event_dict.preLandTimePeriph, event_codes)+1));
+    params.rewDur = double(event_codes(findEventIndex(event_dict.preRewDur, event_codes)+1));
+    params.maxReachTime = double(event_codes(findEventIndex(event_dict.preMaxReachTime, event_codes)+1));
     
 end

@@ -2,12 +2,46 @@
 Analyze and visualize data from the vision4action project (drawing, landing, and co-draw tasks)
 
 The folder is organized as follows:
-- data          : raw data files (not synched on git)
+- data          : processed data, one subfolder per session (not synched on git)
 - docs          : documentation related to the project
 - utils         : functions used to process/compute the data
-- scripts       : scripts used to analyze/visualize the data 
-- figs          : figures resulting from "scripts"
+- scripts       : scripts used to analyze/visualize the data (`scripts/archive` holds superseded versions)
+- figs          : figures resulting from "scripts" (not synched on git)
 
+## SETUP
+1. Add `utils/` (with its subfolders) to the MATLAB path, e.g. `addpath(genpath('utils'))` from the repository root.
+2. Check the paths in `utils/v4a_config.m`. It is the single place where folders are defined:
+   - `datadir` / `figdir` : `data/` and `figs/` inside the repository (scripts can be run from any folder)
+   - `rawdir_v4a`, `rawdir_cout`, `ks2dir` : raw Blackrock files and Kilosort2 outputs on the lab server
+   - `sessions` : default list of sessions used by the batch scripts
+3. External dependencies that are **not** in this repository and must be on the MATLAB path:
+   - Blackrock NPMK (`openNEV`, `openNSx`) and npy-matlab (`readNPY`) - only for `save_data`
+   - CircStat (`circ_mean`, `circ_r`, `circ_corrcc`)
+   - `brewermap`, `phasemap`, `interparc`, `tightfig`, `ciplot` (MATLAB File Exchange)
+   - personal helpers: `ccc` (clear/close/clc), `fixTicks`, `fig_fullscreen`, `plotReg`, `center_subplot2x2_horizontal`
+   - toolboxes: Statistics & Machine Learning, Signal Processing, Image Processing, Mapping (`wrapTo360`)
+4. Third-party code bundled in `utils/`: `gpfa/` (Yu et al., GPFA toolbox; results are written to `data/gpfa_runs/`) and `spikes/` (cortex-lab spikes toolbox).
+
+## PIPELINE
+Each step reads the output of the previous one (files in `data/<session>/`):
+
+| Step | Script | Input | Output |
+|------|--------|-------|--------|
+| 1 | `save_data(session, array)` | raw nev/ns2/ns6 + KS2 outputs | `<session>.mat` |
+| 2 | `save_behavior` | `<session>.mat` | `<session>_behavior.mat` (task info, hand/eye kinematics, RT, saccades) |
+| 3 | `save_neural` | `<session>_behavior.mat` | `<session>_gpfa.mat` (GPFA factors, prep subspace, turns, IC manifold, PSTHs, PR, OTL) |
+
+Partial updates without re-running a full step: `save_RT` (re-detects saccades in `_behavior.mat`), `append_neural` (recomputes the prep subspace and aligned states in `_gpfa.mat`).
+
+Everything else in `scripts/` loads `<session>_gpfa.mat` (or `_behavior.mat`) and produces figures in `figs/<session>/`:
+- `plot_behavior`, `plot_psth_raster`, `plot_dimensionality` : descriptive figures
+- `analysis_*` : one analysis per script (decoding hand vs neural direction, GLM, expansion/rotation, neural turns/velocity, RT vs initial conditions, manifold fit)
+- `video_neuralTraj_*` : videos of single-trial or trial-averaged neural trajectories
+- `load_session`, `test_saccade_detection`, `save_data_Julio` : utilities / quick checks
+
+Figures are exported with `saveFigure(gcf, data, filename, append)` (pdf in `data.savepath` and a vectorized copy in `data.savepath/vectorized/`), after `setupFigDir(data)` has created the folders.
+
+## DATA STRUCT
 data is a matlab struct with the following fields:
 
 ## DATA INFO

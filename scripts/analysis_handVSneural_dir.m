@@ -3,15 +3,10 @@
 
 % Clear workspace
 ccc;
+cfg = v4a_config();
 
 % Load session of interest
-sessions = ...
-    {...
-    'j210702-land'
-    'y180911-land'
-    'y180410-codraw'
-    'j210805-codraw'
-    };
+sessions = cfg.sessions; % default list, see utils/v4a_config.m
 
 savefig = 1;
 
@@ -19,15 +14,12 @@ nSession = length(sessions);
 for iSession = 1:nSession
     
     session = sessions{iSession};
-    load(['../data/' session '/' session '_gpfa.mat'])
+    load([cfg.datadir session '/' session '_gpfa.mat'])
 
     % Setup everything for saving the figures
-    data.savepath = ['../figs/' session '/neural/decoding/'];
+    data.savepath = [cfg.figdir session '/neural/decoding/'];
     data.savefig = savefig;
-    if ~exist(data.savepath, 'dir') && data.savefig
-        mkdir(data.savepath)
-        mkdir([data.savepath '/vectorized'])
-    end 
+    setupFigDir(data)
     
     % First correlate hand and neural direction at multiple lags
     lag_max = 1; % in seconds
@@ -48,7 +40,6 @@ for iSession = 1:nSession
     % plotWarpedTrajectories(data, showFig);
     
 end
-
 
 %% Functions
 
@@ -133,7 +124,6 @@ function plotWarpedTrajectories(data, showFig)
         set(gca,'XTick',[]);
         set(gca,'YTick',[]);
 
-
         ax2 = subplot(2, 2, 4);
         % scatter(hand_x-data.target_x(1), hand_y-data.target_y(1), 20, cmap(mismatch+1, :), 'filled')
         scatter(hand_x-data.target_x(1), hand_y-data.target_y(1), 30, cmap_delay(ind_delay, :), 'filled')%, 'MarkerEdgeColor', 'k')
@@ -163,15 +153,7 @@ function plotWarpedTrajectories(data, showFig)
         
         % save the plots as one single pdf file
         filename = 'handVSneuralDirection_warped_allTrials';
-        if data.savefig && iTrial==1
-            exportgraphics(gcf, [data.savepath filename '.pdf'])
-            set(gcf, 'renderer', 'Painters')
-            exportgraphics(gcf, [data.savepath 'vectorized/' filename '.pdf'])
-        elseif data.savefig && iTrial>1
-            exportgraphics(gcf, [data.savepath filename '.pdf'], 'Append', true)
-            set(gcf, 'renderer', 'Painters')
-            exportgraphics(gcf, [data.savepath 'vectorized/' filename '.pdf'], 'Append', true)
-        end
+        saveFigure(gcf, data, filename, iTrial>1)
 
         if showFig==0
             close(f)
@@ -250,21 +232,12 @@ function plotCorrel_HandVSNeural(data)
 
         % save the plots as a pdf file
         filename = ['correl_HandVSNeural_direction'];
-        if data.savefig && iCorrel==1
-            exportgraphics(gcf, [data.savepath filename '.pdf'])
-            set(gcf, 'renderer', 'Painters')
-            exportgraphics(gcf, [data.savepath 'vectorized/' filename '.pdf'])
-        elseif data.savefig && iCorrel>1
-            exportgraphics(gcf, [data.savepath filename '.pdf'], 'Append', true)
-            set(gcf, 'renderer', 'Painters')
-            exportgraphics(gcf, [data.savepath 'vectorized/' filename '.pdf'], 'Append', true)
-        end
+        saveFigure(gcf, data, filename, iCorrel>1)
 
     end
 
     
 end
-
 
 function data = computeCorrelHandVSNeural_allTrial(data, lag_max)
 
@@ -369,37 +342,6 @@ function data = computeOTL(data)
     end
 end
 
-% function plotCorrelHandVSNeural_perTarg(data, thresh)
-% 
-%     trials = 1:data.nTrial;
-% 
-%     fig_fullscreen;
-%     for iMove=1:data.nMove
-%         subplot(2, data.nMove, iMove)
-%         imagesc(data.lags_perTarg, trials, data.circ_r_perTarg{iMove})
-%         hold on
-%         plot(data.circ_r_OTL_perTarg{iMove}, trials(data.circ_r_max_perTarg{iMove}>thresh), 'k.')
-%         xlabel('Lag in s (>0 if neural precedes behavior)')
-%         ylabel('Trial')
-%         title(['Target' num2str(iMove)])
-%         fixTicks
-% 
-%         subplot(2, data.nMove, data.nMove+iMove)
-%         histogram(data.circ_r_OTL_perTarg{iMove}, data.lags_perTarg(1):0.04:data.lags_perTarg(end), 'FaceColor', 'k')
-%         hold on
-%         xline(0, 'Color', 'k', 'LineStyle', '--', 'LineWidth', 1.5);
-%         hold on
-%         % xline(median(data.lags(ind_max_distr(max_distr>thresh))), 'Color', 'r', 'LineStyle', '-', 'LineWidth', 1.5);
-%         xlim([data.lags_perTarg(1) data.lags_perTarg(end)])
-%         % xticks(-nShift:100:nShift);
-%         % xticklabels
-%         xlabel('Lag in s (>0 if neural precedes behavior)')
-%         ylabel('# of trials')
-%         fixTicks
-%     end
-% 
-% end
-
 function plotDecodedDirection_OTL(data, showFig)
     
     for iTrial = 1:data.nTrial
@@ -446,16 +388,7 @@ function plotDecodedDirection_OTL(data, showFig)
         
         % save the plots as one single pdf file
         filename = 'handVSneuralDirection_realigned_allTrials';
-        if data.savefig && iTrial==1
-            exportgraphics(gcf, [data.savepath filename '.pdf'])
-            set(gcf, 'renderer', 'Painters')
-            exportgraphics(gcf, [data.savepath 'vectorized/' filename '.pdf'])
-        elseif data.savefig && iTrial>1
-            exportgraphics(gcf, [data.savepath filename '.pdf'], 'Append', true)
-            set(gcf, 'renderer', 'Painters')
-            exportgraphics(gcf, [data.savepath 'vectorized/' filename '.pdf'], 'Append', true)
-        end
-
+        saveFigure(gcf, data, filename, iTrial>1)
 
         if showFig==0
             close(f)
@@ -534,110 +467,3 @@ function computeDecodedTrajectory(data)
     end
 
 end
-
-
-% function data = computeCorrelHandVSNeural_perTarg(data, lag_max)
-% 
-%     % running this should be temporary, useless once I've updated the
-%     % pipeline to align data properly in getStateAlignedPerTarg
-%     % and save again
-%     data = getStateAlignedPerTarg(data);
-% 
-%     lags = -lag_max:data.neural_wbin:lag_max; % in seconds
-% 
-%     % may want to cut also the part where the hand is not moving
-%     for iMove = 1:data.nMove
-% 
-%         for iTrial = 1:data.nTrial
-%             hand_dir = deg2rad(data.hand_dir_perTarg{iMove}(:, iTrial));
-%             neural_dir = deg2rad(data.neural_dir_perTarg{iMove}(:, iTrial));
-% 
-%             for iShift = 1:(lag_max/data.neural_wbin)
-%                 % Here we correl future hand_dir with current neural_dir
-%                 v1 = hand_dir(iShift:end);
-%                 v2 = neural_dir(1:length(v1));
-%                 rho = circ_corrcc(v1, v2);
-%                 circ_corr_poslag{iMove}(iTrial, iShift) = rho;
-%                 circ_r_poslag{iMove}(iTrial, iShift) = circ_r(v1-v2); % this will be max when v1 and v2 are aligned
-% 
-%                 % Here we correl future neural_dir with current hand_dir
-%                 v1 = neural_dir(iShift:end);
-%                 v2 = hand_dir(1:length(v1));
-%                 rho = circ_corrcc(v1, v2);
-%                 circ_corr_neglag{iMove}(iTrial, iShift) = rho;
-%                 circ_r_neglag{iMove}(iTrial, iShift) = circ_r(v2-v1);
-%             end
-%         end
-% 
-%         data.lags_perTarg = lags(2:end-1);
-%         data.circ_r_perTarg{iMove} = [flip(circ_r_neglag{iMove}, 2) circ_r_poslag{iMove}(:, 2:end)];
-%         data.circ_corr_perTarg{iMove} = [flip(circ_corr_neglag{iMove}, 2) circ_corr_poslag{iMove}(:, 2:end)];
-% 
-%         [max_circ_r, ind_max_circ_r] = max(data.circ_r_perTarg{iMove}, [], 2);
-%         data.circ_r_OTL_perTarg{iMove} = data.lags_perTarg(ind_max_circ_r)';
-%         data.circ_r_max_perTarg{iMove} = max_circ_r;
-% 
-%         [max_circ_corr, ind_max_circ_corr] = max(data.circ_corr_perTarg{iMove}, [], 2);
-%         data.circ_corr_OTL_perTarg{iMove} = data.lags_perTarg(ind_max_circ_corr)';
-%         data.circ_corr_max_perTarg{iMove} = max_circ_corr;
-%     end
-% 
-% end
-% 
-% function plotDecodedDirection_perTarg(data)
-% 
-%     for iTrial = 1:10%data.nTrial
-%         f=fig_fullscreen;
-%         for iMove = 1:data.nMove
-%             OTL = data.circ_r_OTL_perTarg{iMove}(iTrial); % optimal time lag in ms;
-%             max_circ_r = data.circ_r_max_perTarg{iMove}(iTrial);
-% 
-%             subplot(3, data.nMove, iMove)
-%             plot(data.state_t_perTarg, wrapTo360(data.neural_dir_perTarg{iMove}(:, iTrial)), 'k-');
-%             xlim([data.state_t_perTarg(1) data.state_t_perTarg(end)])
-%             ylim([0 360])
-%             ylabel('Neural direction (°)')
-%             fixTicks
-% 
-%             subplot(3, data.nMove, data.nMove+iMove)
-%             plot(data.state_t_perTarg, wrapTo360(data.hand_dir_perTarg{iMove}(:, iTrial)), 'b-');
-%             xlim([data.state_t_perTarg(1) data.state_t_perTarg(end)])
-%             ylim([0 360])
-%             ylabel('Hand direction (°)')
-%             fixTicks
-% 
-%             subplot(3, data.nMove, 2*data.nMove+iMove)
-%             plot(data.state_t_perTarg, wrapTo360(data.hand_dir_perTarg{iMove}(:, iTrial)), 'b-');
-%             hold on
-%             plot(data.state_t_perTarg+OTL, wrapTo360(data.neural_dir_perTarg{iMove}(:, iTrial)), 'k--');
-%             xlim([data.state_t_perTarg(1) data.state_t_perTarg(end)])
-%             ylim([0 360])
-%             ylabel('Direction (°)')
-%             xlabel(['Time from Targ ' num2str(iMove) ' onset (s)'])
-%             % title(['Resultant = ' num2str(round(max_circ_r, 2)) ', lag = ' num2str(OTL) ' ms'])
-%             fixTicks
-% 
-%         end
-%         subtitle(['Trial ' num2str(iTrial)]);
-%         fixTicks
-%         annotation('textbox', [0,0,1,1], 'string', data.fname, 'LineStyle', 'none');
-% 
-%         tightfig;
-%         % save the plots as one single pdf file
-%         filename = ['correl_handVSneuralDirection'];
-%         if data.savefig && iFactor==1
-%             exportgraphics(gcf, [data.savepath filename '.pdf'])
-%             set(gcf, 'renderer', 'Painters')
-%             exportgraphics(gcf, [data.savepath 'vectorized/' filename '.pdf'])
-%         elseif data.savefig && iTrial>1
-%             exportgraphics(gcf, [data.savepath filename '.pdf'], 'Append', true)
-%             set(gcf, 'renderer', 'Painters')
-%             exportgraphics(gcf, [data.savepath 'vectorized/' filename '.pdf'], 'Append', true)
-%         end
-% 
-%         close(f)
-% 
-%         disp(['Saved Trial #' num2str(iTrial)])
-%     end
-% 
-% end

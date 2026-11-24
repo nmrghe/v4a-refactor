@@ -3,6 +3,7 @@
 
 % Clear workspace
 ccc;
+cfg = v4a_config();
 
 % Load session of interest
 sessions = ...
@@ -28,18 +29,15 @@ nSession = length(sessions);
 for iSession = 1:nSession
 
     session = sessions{iSession};
-    load(['../data/' session '/' session '_gpfa.mat'])
+    load([cfg.datadir session '/' session '_gpfa.mat'])
 
     % Temporary
     data = getNeuralTurns(data);
     
     % Setup everything for saving the figures
-    data.savepath = ['../figs/' session '/neural/']; 
+    data.savepath = [cfg.figdir session '/neural/']; 
     data.savefig = savefig;
-    if ~exist(data.savepath, 'dir') && data.savefig
-        mkdir(data.savepath)
-        mkdir([data.savepath '/vectorized'])
-    end 
+    setupFigDir(data)
     visible = 'off'; % if wants to plot and see every time frame
     
     alpha_val = 0.5; % value for transparency

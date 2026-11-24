@@ -10,6 +10,7 @@
 
 % Clear workspace
 ccc;
+cfg = v4a_config();
 
 % Load session of interest
 % session = 'j210805-codraw'; 
@@ -17,15 +18,12 @@ ccc;
 % session = 'j210702-land';
 session = 'y180911-land';
 
-load(['../data/' session '/' session '_gpfa.mat'])
+load([cfg.datadir session '/' session '_gpfa.mat'])
 
 % Setup everything for saving the figures
-data.savepath = ['../figs/' session '/neural/decoding/'];
+data.savepath = [cfg.figdir session '/neural/decoding/'];
 data.savefig = 1;
-if ~exist(data.savepath, 'dir') && data.savefig
-    mkdir(data.savepath)
-    mkdir([data.savepath '/vectorized'])
-end 
+setupFigDir(data)
 
 % First correlate hand and neural direction at multiple lags
 lag_max = 1; % in seconds
@@ -508,15 +506,7 @@ function plotDecodedDirection_singleTrial(data, showFig)
         
         % save the plots as one single pdf file
         filename = 'handVSneuralDirection_realigned_allTrials';
-        if data.savefig && iTrial==1
-            exportgraphics(gcf, [data.savepath filename '.pdf'])
-            set(gcf, 'renderer', 'Painters')
-            exportgraphics(gcf, [data.savepath 'vectorized/' filename '.pdf'])
-        elseif data.savefig && iTrial>1
-            exportgraphics(gcf, [data.savepath filename '.pdf'], 'Append', true)
-            set(gcf, 'renderer', 'Painters')
-            exportgraphics(gcf, [data.savepath 'vectorized/' filename '.pdf'], 'Append', true)
-        end
+        saveFigure(gcf, data, filename, iTrial>1)
 
         close(f)
 

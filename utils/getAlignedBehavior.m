@@ -3,7 +3,7 @@ function data = getAlignedBehavior(data, start_code, stop_code, win)
 
     if length(start_code)==1 % if trigger codes were provided
         % Define start time for cutting off the period of interest
-        start_times = data.event_times(find_event_index_success(start_code, data.event_codes, data.event_dict));
+        start_times = data.event_times(findEventIndexSuccess(start_code, data.event_codes, data.event_dict));
     elseif length(start_code)>1  % if start times were instead provided
         % Define start and stop time for cutting off the period of interest
         start_times = start_code;
@@ -12,9 +12,9 @@ function data = getAlignedBehavior(data, start_code, stop_code, win)
     if length(stop_code)==1 % if trigger codes were provided
         % Define stop time for cutting off the period of interest
         if strcmp(data.fname(9:end), 'land') && (stop_code==data.event_dict.trialEnd) % end of trial
-            stop_times = data.event_times(find_event_index(stop_code, data.event_codes));
+            stop_times = data.event_times(findEventIndex(stop_code, data.event_codes));
         else   
-            stop_times = data.event_times(find_event_index_success(stop_code, data.event_codes, data.event_dict));
+            stop_times = data.event_times(findEventIndexSuccess(stop_code, data.event_codes, data.event_dict));
         end
     elseif length(stop_code)>1  % if stop times were instead provided
         % Define start and stop time for cutting off the period of interest

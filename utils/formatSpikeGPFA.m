@@ -5,17 +5,17 @@ function data = formatSpikeGPFA(data)
     % Start the GPFA window at the start of the neural window
     win_GPFA(1) = data.win(1); 
     % Since stop time is variable across trials, take the maximum to be safe
-    start_times = data.event_times(find_event_index_success(data.event_dict.(data.start_label), data.event_codes, data.event_dict));
-    stop_times = data.event_times(find_event_index_success(data.event_dict.(data.stop_label), data.event_codes, data.event_dict));
+    start_times = data.event_times(findEventIndexSuccess(data.event_dict.(data.start_label), data.event_codes, data.event_dict));
+    stop_times = data.event_times(findEventIndexSuccess(data.event_dict.(data.stop_label), data.event_codes, data.event_dict));
     max_t = max(stop_times-start_times);
     win_GPFA(2) = data.win(2) + ceil(max_t*10)/10; % round to the next decimal
 
     data.win_GPFA = win_GPFA;
    
-    trigger_times = data.event_times(find_event_index_success(data.event_dict.(data.start_label), data.event_codes, data.event_dict));
+    trigger_times = data.event_times(findEventIndexSuccess(data.event_dict.(data.start_label), data.event_codes, data.event_dict));
 
     % if length(trigger_code)==1 % if trigger code was provided 
-    %     trigger_times = data.event_times(find_event_index_success(trigger_code, data.event_codes, data.event_dict));
+    %     trigger_times = data.event_times(findEventIndexSuccess(trigger_code, data.event_codes, data.event_dict));
     % elseif length(trigger_code)>1  % if trigger times were instead provided
     %     trigger_times = trigger_code;
     % end

@@ -1,12 +1,13 @@
 ccc
+cfg = v4a_config();
 
-rootfolder = '/Volumes/work/comco/congloue/data/Vision4Action/DataV4A/';
+rootfolder = cfg.rawdir_v4a;
 
 monkey = 'y';
 tasks = {'-land'; '-draw'; '-codraw'};
 nTask = length(tasks);
 
-data.savepath = '../figs/';
+data.savepath = cfg.figdir;
 
 listdir = dir(rootfolder);
 nDir = length(listdir);

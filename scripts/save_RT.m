@@ -1,8 +1,9 @@
-% Process data to include all relevant task information, not including RT
-% or any neural data
+% Re-run saccade detection on an existing <session>_behavior.mat file and
+% save it back (quick update without re-running the whole save_behavior)
 
 % Clear workspace
 ccc;
+cfg = v4a_config();
 
 % Load session of interest
 % session = 'j210702-land';
@@ -10,9 +11,9 @@ ccc;
 % session = 'y180410-codraw';
 session = 'j210805-codraw';
 
-load(['../data/' session '/' session '_behavior.mat'])
+load([cfg.datadir session '/' session '_behavior.mat'])
 
 % Detect saccades on every trial
 data = getSaccades(data);
 
-save(['../data/' session '/' session '_behavior'], 'data')
+save([cfg.datadir session '/' session '_behavior'], 'data')

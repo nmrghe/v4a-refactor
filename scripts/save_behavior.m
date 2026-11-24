@@ -2,21 +2,16 @@
 
 % Clear workspace
 ccc;
+cfg = v4a_config();
 
 % Load session of interest
-sessions = ...
-    {...
-    'j210702-land'
-    'y180911-land'
-    'y180410-codraw'
-    'j210805-codraw'
-    };
+sessions = cfg.sessions; % default list, see utils/v4a_config.m
 
 nSession = length(sessions);
 for iSession = 1:nSession
 
     session = sessions{iSession};
-    load(['../data/' session '/' session '.mat'])
+    load([cfg.datadir session '/' session '.mat'])
 
     % Identify the monkey and task name
     data.monkey = session(1);
@@ -24,8 +19,7 @@ for iSession = 1:nSession
 
     % Get the info about target location etc. using Fred's pipeline
     % TBC: add this part to post-KS pipeline
-    rootfolder = '/Volumes/work/comco/congloue/data/Vision4Action/DataV4A/';
-    data = preprocessV4A(data, rootfolder);
+    data = preprocessV4A(data, cfg.rawdir_v4a);
 
     % Define useful color maps
     data.cmap = brewermap(12, 'Paired');
@@ -47,7 +41,7 @@ for iSession = 1:nSession
     % Detect saccades on every trial
     data = getSaccades(data);
 
-    save(['../data/' session '/' session '_behavior'], 'data')
+    save([cfg.datadir session '/' session '_behavior'], 'data')
 
 end
 
