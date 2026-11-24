@@ -1,71 +1,80 @@
-% Test the correlation between hand and neural turns, which look almost
-% synchronised at the trial level based on the videos
+%% ANALYSIS_NEURALVSHANDTURNS - are hand turns and neural turns synchronized?
+%
+% Turns are the minima of hand speed / neural speed (see getNeuralTurns).
+% Loads data/<session>/<session>_gpfa.mat and plots:
+% - distribution of the intervals between consecutive turns, and their
+%   mean per trial (neural vs hand)
+% - neural states (prep subspace) at the hand turns, with the IC manifold
+% - number of hand vs neural turns per trial
+% - lag_HandVSNeural_turn : probability of a hand turn at lag t given a
+%   neural turn at 0, vs a null distribution where the hand turns are taken
+%   from other trials (trials circularly shifted by 1..nBootstrap)
+% The last figure is saved in figs/<session>/neural/decoding/ (if savefig).
 
-% Clear workspace
 ccc;
 cfg = v4a_config();
 
-% Load session of interest
-sessions = ...
-    {...
-    'j210702-land'
-    % 'y180911-land' 
-    % 'y180410-codraw'
-    % 'j210805-codraw'
-    };
-
+%% Parameters
+sessions = {'j210702-land'}; % e.g. cfg.sessions
 savefig = 0;
 
-nSession = length(sessions);
-for iSession = 1:nSession
-    
+%% Run every session
+for iSession = 1:length(sessions)
     session = sessions{iSession};
-    load([cfg.datadir session '/' session '_gpfa.mat'])
-
-    % Setup everything for saving the figures
-    data.savepath = [cfg.figdir session '/neural/decoding/'];
-    data.savefig = savefig;
-    setupFigDir(data)
+    data = loadSession(session, 'gpfa');
+    data = initFigureOutput(data, session, 'neural/decoding', savefig);
 
     neural_turnId = data.neural_turnId_singleTrial;
     hand_turnId = data.hand_turnId_singleTrial;
+
+    % Lag of the hand turns relative to the neural turns: data and null
     res = compute_delay(data, neural_turnId, hand_turnId);
-    counts_hand_turnDelay = histcounts(res.hand_turnDelay_all, res.lag_peri_turn, "Normalization","probability");
-
-    boot_delay_concat = []; counts_hand_turnDelay_bootstrap = [];
+    counts_delay = histcounts(res.hand_turnDelay_all, res.lag_peri_turn, "Normalization", "probability");
+    counts_delay_null = [];
     for iBoot = 1:data.nBootstrap
-        neural_turnId = data.neural_turnId_singleTrial;
-        hand_turnId = circshift(data.hand_turnId_singleTrial, iBoot, 1); % shift trials to create surrogate data
-        boot{iBoot} = compute_delay(data, neural_turnId, hand_turnId);
-        boot_delay_concat = [boot_delay_concat; boot{iBoot}.hand_turnDelay_all];
-        counts_hand_turnDelay_bootstrap(iBoot, :) = histcounts(boot{iBoot}.hand_turnDelay_all, res.lag_peri_turn, "Normalization","probability");
+        hand_turnId_shuffled = circshift(hand_turnId, iBoot, 1); % hand turns of other trials
+        boot = compute_delay(data, neural_turnId, hand_turnId_shuffled);
+        counts_delay_null(iBoot, :) = histcounts(boot.hand_turnDelay_all, res.lag_peri_turn, "Normalization", "probability");
     end
 
-    counts_hand_turnDelay_bootstrap = sort(counts_hand_turnDelay_bootstrap, 1);
+    plotInterTurnIntervals(data, neural_turnId, hand_turnId)
+    plotNeuralStatesAtHandTurns(data, hand_turnId)
+    plotTurnCounts(neural_turnId, hand_turnId)
+    plotTurnDelay(data, res.lag_peri_turn, counts_delay, counts_delay_null)
+end
 
-    inter_neural_turn_interval_all = [];
-    inter_hand_turn_interval_all = [];
+disp('Done.')
+
+%% Local functions
+
+function plotInterTurnIntervals(data, neural_turnId, hand_turnId)
+% Distribution of the intervals between consecutive turns (all trials),
+% and mean interval per trial (neural vs hand)
+    neural_intervals_all = [];
+    hand_intervals_all = [];
     for iTrial = 1:data.nTrial
-        inter_neural_turn_interval{iTrial} = diff(data.neural_t(neural_turnId(iTrial, :)));
-        inter_hand_turn_interval{iTrial} = diff(data.neural_t(hand_turnId(iTrial, :)));
-        inter_neural_turn_interval_all = [inter_neural_turn_interval_all; inter_neural_turn_interval{iTrial}];
-        inter_hand_turn_interval_all = [inter_hand_turn_interval_all; inter_hand_turn_interval{iTrial}];
-        mean_inter_neural_turn_interval(iTrial) = mean(inter_neural_turn_interval{iTrial});
-        mean_inter_hand_turn_interval(iTrial) = mean(inter_hand_turn_interval{iTrial});
+        neural_intervals = diff(data.neural_t(neural_turnId(iTrial, :)));
+        hand_intervals = diff(data.neural_t(hand_turnId(iTrial, :)));
+        neural_intervals_all = [neural_intervals_all; neural_intervals];
+        hand_intervals_all = [hand_intervals_all; hand_intervals];
+        mean_neural_interval(iTrial) = mean(neural_intervals);
+        mean_hand_interval(iTrial) = mean(hand_intervals);
     end
     figure;
-    histogram(inter_neural_turn_interval_all, 0:0.02:0.8)
-    hold on 
-    histogram(inter_hand_turn_interval_all, 0:0.02:0.8)
-
+    histogram(neural_intervals_all, 0:0.02:0.8)
+    hold on
+    histogram(hand_intervals_all, 0:0.02:0.8)
     figure;
-    plot(mean_inter_neural_turn_interval, mean_inter_hand_turn_interval, 'k.')
+    plot(mean_neural_interval, mean_hand_interval, 'k.')
+end
 
-    % Plot the distribution of neural states at hand turns 
+function plotNeuralStatesAtHandTurns(data, hand_turnId)
+% Neural states (prep subspace) at the hand turns after 300 ms, with the
+% center-out IC manifold
     figure;
     for iTrial = 1:data.nTrial
         ind_turn = find(hand_turnId(iTrial, :));
-        ind_turn(data.neural_t(ind_turn)<0.3) = [];
+        ind_turn(data.neural_t(ind_turn) < 0.3) = [];
         scatter(data.proj2D_singletrial_state(ind_turn, 1, iTrial), ...
                 data.proj2D_singletrial_state(ind_turn, 2, iTrial), ...
                 10, 'k', 'filled')
@@ -73,20 +82,18 @@ for iSession = 1:nSession
     end
     hold on
     plot(data.manifold_centerout(:, 1), data.manifold_centerout(:, 2), 'k-', 'LineWidth', 2)
+end
 
-    % Correlate the number of hand and neural turns
-    figure;
+function plotTurnCounts(neural_turnId, hand_turnId)
+% 2D histogram of the number of hand vs neural turns per trial, with the
+% identity (black) and y = 2x (red) lines
     nHandTurn = sum(logical(hand_turnId), 2);
     nNeuralTurn = sum(logical(neural_turnId), 2);
-
     [rho, pval] = corr(nHandTurn, nNeuralTurn);
-
     figure;
-    hand_edges = 0:30;
-    neural_edges = 0:30;
-    N = histcounts2(nHandTurn,nNeuralTurn,hand_edges,neural_edges);
+    N = histcounts2(nHandTurn, nNeuralTurn, 0:30, 0:30);
     imagesc(N')
-    set(gca,'YDir','normal')
+    set(gca, 'YDir', 'normal')
     hold on
     h = refline(1, 0);
     h.Color = 'k';
@@ -98,42 +105,36 @@ for iSession = 1:nSession
     ylabel('# of neural turns')
     title(['\rho = ' num2str(rho) ', p = ' num2str(pval)])
     fixTicks;
+end
 
+function plotTurnDelay(data, lag_peri_turn, counts_delay, counts_delay_null)
+% P(hand turn at lag t | neural turn at 0): data vs null (2nd smallest to
+% 2nd largest null value)
     figure;
-    x = (res.lag_peri_turn(1:end-1)+res.lag_peri_turn(2:end))/2;
-    counts_hand_turnDelay_bootLow = counts_hand_turnDelay_bootstrap(2, :);
-    counts_hand_turnDelay_bootHigh = counts_hand_turnDelay_bootstrap(end-1, :);
-    plot(x, counts_hand_turnDelay, 'k-', 'LineWidth', 1)
+    x = (lag_peri_turn(1:end-1) + lag_peri_turn(2:end))/2; % bin centers
+    [null_low, null_high] = bootstrapBounds(counts_delay_null, 1, 2);
+    plot(x, counts_delay, 'k-', 'LineWidth', 1)
     hold on
-    ciplot(counts_hand_turnDelay_bootLow, counts_hand_turnDelay_bootHigh, x, 'k')
+    ciplot(null_low, null_high, x, 'k')
     legend('Data', 'Null', 'Location', 'northwest')
     hold on
-    xline(0, 'k--','HandleVisibility','off')
+    xline(0, 'k--', 'HandleVisibility', 'off')
     hold on
-    M = ceil(max(counts_hand_turnDelay)*100)/100;
-    ind_sig_high = find(counts_hand_turnDelay>counts_hand_turnDelay_bootHigh);
-    ind_sig_low = find(counts_hand_turnDelay<counts_hand_turnDelay_bootLow);
-    % plot(x(union(ind_sig_high, ind_sig_low)),counts_hand_turnDelay(union(ind_sig_high, ind_sig_low)), 'k.', 'MarkerSize', 10)
-    % plot(x(union(ind_sig_high, ind_sig_low)), M*ones(size(union(ind_sig_high, ind_sig_low))), 'k.')
+    M = ceil(max(counts_delay)*100)/100;
     axis([-0.35 0.35 0 M])
     xlabel('Lag (s)')
     ylabel('Proba.')
     title('Probability of hand turn | neural turn @ t=0')
     fixTicks
-
     annotation('textbox', [0,0,1,1], 'string', data.fname, 'LineStyle', 'none');
-
-    % save the plots as a pdf file
-    filename = ['lag_HandVSNeural_turn'];
-    exportgraphics(gcf, [data.savepath filename '.pdf'])
-    set(gcf, 'renderer', 'Painters')
-    exportgraphics(gcf, [data.savepath 'vectorized/' filename '.pdf'])
-    
+    saveFigure(gcf, data, 'lag_HandVSNeural_turn')
 end
 
-disp('Done.')
-
 function out = compute_delay(data, neural_turnId, hand_turnId)
+% For every neural turn (not too close to the trial edges), the lag of the
+% closest hand turn within +/-400 ms.
+% OUTPUT: out.hand_turnDelay_all [nPair x 1] lags (s, > 0 if the hand turn
+% follows the neural turn), out.lag_peri_turn lag bins
     
     win_peri_turn = [-0.4 0.4]; % in s
     win_peri_turn_bins = win_peri_turn/data.neural_wbin; % neural bins
