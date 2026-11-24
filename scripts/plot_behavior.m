@@ -1,63 +1,61 @@
-% Clear workspace
+%% PLOT_BEHAVIOR - descriptive figures of the behavior of every session
+%
+% Loads data/<session>/<session>_behavior.mat and plots the figures
+% selected below. Figures are saved in figs/<session>/behavior/ (if savefig).
+%
+% Available figures (set to true to produce them):
+% - handVelAccel   : hand speed and acceleration of every trial with movement
+%                    onset (o), peak speed (.), peak acceleration (x) and
+%                    target on (-) / off (--) times (one pdf page per trial)
+% - RTdistrib      : distribution of reaction times for every movement
+% - eyeHeatmap     : 2D histogram of eye positions across all trials
+% - hand2D_centerout : hand paths of the center-out reaches (+ condition averages)
+% - hand2D_perCond : hand paths of all reaches, one panel per condition
+% - hand2D_perTrial: hand path of every trial (64 trials per page)
+
 ccc;
 cfg = v4a_config();
 
-% Load session of interest
+%% Parameters
 sessions = cfg.sessions; % default list, see utils/v4a_config.m
-
 savefig = 0;
 
+plots.handVelAccel = true;      showFig_handVelAccel = 'off';
+plots.RTdistrib = true;         showFig_RTdistrib = 'on';
+plots.eyeHeatmap = false;
+plots.hand2D_centerout = false;
+plots.hand2D_perCond = false;
+plots.hand2D_perTrial = false;
+
+%% Plot every session
 nSession = length(sessions);
 for iSession = 1:nSession
-
     disp(['Plotting session #' num2str(iSession) ' of ' num2str(nSession)])
-
     session = sessions{iSession};
-    load([cfg.datadir session '/' session '_behavior.mat'])
+    data = loadSession(session, 'behavior');
+    data = initFigureOutput(data, session, 'behavior', savefig);
 
-    
-    % Setup everything for saving the figures
-    data.savepath = [cfg.figdir session '/behavior/'];
-    data.savefig = savefig;
-    setupFigDir(data)
-     
-    % Plot hand velocity and acceleration on every trial as single pdf
-    % This takes a while to run so uncomment only when needed
-    showFig = 'off';
-    plotHandVelAccel(data, showFig);
-    
-    % Plot reaction time distributions
-    showFig = 'on';
-    plotRTdistrib(data, showFig);
-    
-    % % % Plot hand 2D trajectory for the center-out part only
-    % plotHandTraj2D_centerout(data)
-    % 
-    % % Plot hand 2D trajectory for all conditions separately
-    % plotHandTraj2D_perCond(data)
-    % 
-    % % Plot hand 2D trajectory for all trials separately
-    % plotHandTraj2D_perTrial(data)
-    
-    % % Plot eye position heatmap across all trials
-    % plotEyeHeatmap(data)
-
+    if plots.handVelAccel,     plotHandVelAccel(data, showFig_handVelAccel); end
+    if plots.RTdistrib,        plotRTdistrib(data, showFig_RTdistrib); end
+    if plots.hand2D_centerout, plotHandTraj2D_centerout(data); end
+    if plots.hand2D_perCond,   plotHandTraj2D_perCond(data); end
+    if plots.hand2D_perTrial,  plotHandTraj2D_perTrial(data); end
+    if plots.eyeHeatmap,       plotEyeHeatmap(data); end
 end
 
 disp('Done.')
 
-%% Plotting functions
+%% Local functions
 
 function plotEyeHeatmap(data)
-% TO be finished
-    
+% 2D histogram of the eye positions of all trials (work in progress)
     [N, Ex, Ey] = histcounts2(data.eye_x(:, :), data.eye_y(:, :), -20:0.1:20, -20:0.1:20);
     figure;
     imagesc(Ex, Ey, N');
 end
 
 function plotHandVelAccel(data, showFig)
-    
+% One figure (pdf page) per trial: hand speed (top) and acceleration (bottom)
     for iTrial = 1:data.nTrial
         figure('Visible', showFig);
         subplot(2, 1, 1)
@@ -71,58 +69,56 @@ function plotHandVelAccel(data, showFig)
         subtitle(data.fname);
         fixTicks
 
-        % save the plots as one single pdf file
-        filename = 'hand_vel_accel_per_trial';
-        saveFigure(gcf, data, filename, iTrial>1)
-
+        saveFigure(gcf, data, 'hand_vel_accel_per_trial', iTrial>1)
         disp(['Saved trial #' num2str(iTrial)])
     end
-    
 end
 
 function plotHandTrace(hand_trace, iTrial, data)
-    plot(data.behav_t, hand_trace(iTrial, :), 'k-', 'LineWidth', 1)
+% Time course of a hand signal on one trial, with the movement events
+% (onset o, peak speed ., peak acceleration x) and the target onsets (-)
+% and offsets (--)
+    trace = hand_trace(iTrial, :);
+    yRange = [min(0, min(trace)) max(trace)];
+
+    plot(data.behav_t, trace, 'k-', 'LineWidth', 1)
     hold on
-    for iMove = 1:data.nMove % for each submovement
+    for iMove = 1:data.nMove
         ind_move = findIndex(data.move_t(iTrial, iMove), data.behav_t);
-        plot(data.behav_t(ind_move), hand_trace(iTrial, ind_move), 'ko', 'markerfacecolor', 'w', 'Markersize', 4);
+        plot(data.behav_t(ind_move), trace(ind_move), 'ko', 'markerfacecolor', 'w', 'Markersize', 4);
         hold on;
         ind_maxVel = findIndex(data.maxVel_t(iTrial, iMove), data.behav_t);
-        plot(data.behav_t(ind_maxVel), hand_trace(iTrial, ind_maxVel), 'k.', 'Markersize', 12);
+        plot(data.behav_t(ind_maxVel), trace(ind_maxVel), 'k.', 'Markersize', 12);
         hold on;
         ind_maxAccel = findIndex(data.maxAccel_t(iTrial, iMove), data.behav_t);
-        plot(data.behav_t(ind_maxAccel), hand_trace(iTrial, ind_maxAccel), 'kx', 'Markersize', 6);
+        plot(data.behav_t(ind_maxAccel), trace(ind_maxAccel), 'kx', 'Markersize', 6);
         hold on;
     end
-    for iReach = 1:data.nReach+1 % for each reach
-        ind_targoff = findIndex(data.targoff_t(iTrial, iReach), data.behav_t);
-        plot(data.behav_t(ind_targoff)*ones(size(min(0, min(hand_trace(iTrial, :))):max(hand_trace(iTrial, :)))), min(0, min(hand_trace(iTrial, :))):max(hand_trace(iTrial, :)), 'k--');
-        hold on;
-        ind_targon = findIndex(data.targon_t(iTrial, iReach), data.behav_t);
-        plot(data.behav_t(ind_targon)*ones(size(min(0, min(hand_trace(iTrial, :))):max(hand_trace(iTrial, :)))), min(0, min(hand_trace(iTrial, :))):max(hand_trace(iTrial, :)), 'k-');
-        hold on;
+    for iReach = 1:data.nReach+1
+        plotVerticalLine(data.behav_t(findIndex(data.targoff_t(iTrial, iReach), data.behav_t)), yRange, 'k--');
+        plotVerticalLine(data.behav_t(findIndex(data.targon_t(iTrial, iReach), data.behav_t)), yRange, 'k-');
     end
     xlabel(['Time from ' data.start_label ' (s)'])
     title(['Trial ' num2str(iTrial)])
     fixTicks;
-    axis([data.behav_t(1) data.behav_t(end) min(0, min(hand_trace(iTrial, :))) max(hand_trace(iTrial, :))])
+    axis([data.behav_t(1) data.behav_t(end) yRange])
 end
 
 function plotRTdistrib(data, showFig)
-    
+% Histogram of the RTs of every movement, with the mean RT (triangle)
     figure('Visible', showFig);
-    cmap_grey = brewermap(data.nMove, 'set1');
+    colors = brewermap(data.nMove, 'set1');
     for iMove = 1:data.nMove
         mean_RT(iMove) = nanmean(data.RT(:, iMove)*1e3);
         leg{iMove} = ['Move ' num2str(iMove) ': mean RT = ' num2str(floor(mean_RT(iMove))) ' ms'];
-        h = histogram(data.RT(:, iMove)*1e3, -100:25:600, 'FaceColor', cmap_grey(iMove, :), 'DisplayName', leg{iMove}); 
-        hold on; 
+        h = histogram(data.RT(:, iMove)*1e3, -100:25:600, 'FaceColor', colors(iMove, :), 'DisplayName', leg{iMove});
+        hold on;
         m(iMove) = max(h.BinCounts)+5;
     end
     legend(leg)
     legend('boxoff', 'FontSize', 6)
     for iMove = 1:data.nMove
-        scatter(mean_RT(iMove), max(m), 80, 'v', 'MarkerFaceColor', cmap_grey(iMove, :), 'HandleVisibility', 'off');
+        scatter(mean_RT(iMove), max(m), 80, 'v', 'MarkerFaceColor', colors(iMove, :), 'HandleVisibility', 'off');
         hold on
     end
     hold off;
@@ -132,14 +128,13 @@ function plotRTdistrib(data, showFig)
     fixTicks;
     title(data.fname);
     fixTicks;
-    
-    % save the plots as a pdf file
-    filename = 'RT_distribution';
-    saveFigure(gcf, data, filename)
 
+    saveFigure(gcf, data, 'RT_distribution')
 end
 
 function plotHandTraj2D_centerout(data)
+% Hand paths of the center-out reaches (trials < 1 s), with the
+% condition averages in bold
     
     figure;
     for iTrial = 1:data.nTrial
@@ -187,6 +182,7 @@ function plotHandTraj2D_centerout(data)
 end
 
 function plotHandTraj2D_perCond(data)
+% Hand paths of all the reaches of every trial, one panel per condition
     
     fig_fullscreen('landscape')
     for iCond = 1:data.nCond
@@ -220,6 +216,8 @@ function plotHandTraj2D_perCond(data)
 end
 
 function plotHandTraj2D_perTrial(data)
+% Hand path of every trial (8 x 8 trials per page), with the positions
+% at target 1 offset and when each target is reached
     
     nTrialPerPlot = 8^2;
     for iPlot = 1:ceil(data.nTrial/nTrialPerPlot)

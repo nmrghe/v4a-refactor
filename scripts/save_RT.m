@@ -1,19 +1,16 @@
-% Re-run saccade detection on an existing <session>_behavior.mat file and
-% save it back (quick update without re-running the whole save_behavior)
+%% SAVE_RT - re-run saccade detection on an existing behavior file
+%
+% Loads data/<session>/<session>_behavior.mat, re-detects the saccades
+% (getSaccades) and saves the file back: a quick update without re-running
+% the whole save_behavior.
 
-% Clear workspace
 ccc;
 cfg = v4a_config();
 
-% Load session of interest
-% session = 'j210702-land';
-% session = 'y180911-land';
-% session = 'y180410-codraw';
-session = 'j210805-codraw';
+%% Parameters
+session = 'j210805-codraw'; % 'j210702-land', 'y180911-land', 'y180410-codraw', 'j210805-codraw'
 
-load([cfg.datadir session '/' session '_behavior.mat'])
-
-% Detect saccades on every trial
+%% Update
+data = loadSession(session, 'behavior');
 data = getSaccades(data);
-
-save([cfg.datadir session '/' session '_behavior'], 'data')
+saveSession(data, session, 'behavior')

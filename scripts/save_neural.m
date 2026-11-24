@@ -1,77 +1,55 @@
-% Process data to include all relevant neural information including GPFA
+%% SAVE_NEURAL - pipeline step 3: neural data (GPFA and derived quantities)
+%
+% For every session, loads data/<session>/<session>_behavior.mat (output
+% of save_behavior), extracts single-trial GPFA factors and all neural
+% quantities used by the analyses, and saves data/<session>/<session>_gpfa.mat.
+% See README (DATA STRUCT) for the fields that are added.
 
-% Clear workspace
 ccc;
 cfg = v4a_config();
 
-% Load session of interest
-sessions = cfg.sessions; % default list, see utils/v4a_config.m
+%% Parameters
+sessions = cfg.sessions;   % default list, see utils/v4a_config.m
+nBootstrap = 100;          % # bootstrap resamples for all confidence intervals
+win_targ = [-0.2 0.8];     % s, window around target onset
+win_move = [-0.5 0.5];     % s, window around movement onset
+win_move_factors = [-0.3 0.7]; % s, window around movement onset for the factors
 
-nSession = length(sessions);
-for iSession = 1:nSession
-
+%% Process every session
+for iSession = 1:length(sessions)
     disp(['Saving session #' num2str(iSession)])
-    
     session = sessions{iSession};
-    load([cfg.datadir session '/' session '_behavior.mat'])
+    data = loadSession(session, 'behavior');
+    data.nBootstrap = nBootstrap;
 
-    % Define the number of bootstraps
-    data.nBootstrap = 100;
-    
-    % Format the spiking data to be compatible with GPFA pipeline
+    % GPFA: single-trial low-d factors
     data = formatSpikeGPFA(data);
-    
-    % Run GPFA to extract low-d neural factors per trial
     data = runGPFA(data);
-    
-    % Now keep only the parts that are of interest (eg exclude spike times)
-    fields2rmv = {'counts_struc'}; % 'count_bins', 'counts', 
-    data = rmfield(data, fields2rmv);
-    
-    % Define the prep subspace at movement onset and project the data onto it
-    data = getPrepSubspace(data); 
-    
-    % Compute the neural and behavioral states aligned to each target onset
-    data = getStateAlignedPerTarg(data, 'alignedTarg', [-0.2 0.8]);
+    data = rmfield(data, {'counts_struc'}); % GPFA input, no longer needed
 
-    % Compute the neural and behavioral states aligned to each target onset
-    data = getStateAlignedPerTarg(data, 'alignedMove', [-0.5 0.5]);
-    
-    % Identify time points where the neural trajectory makes sharp turns
+    % Prep subspace (PCs at movement onset) and states aligned per target
+    data = getPrepSubspace(data);
+    data = getStateAlignedPerTarg(data, 'alignedTarg', win_targ);
+    data = getStateAlignedPerTarg(data, 'alignedMove', win_move);
+
+    % Neural turns -> initial conditions -> IC manifold -> neural direction
     data = getNeuralTurns(data);
-    
-    % Compute the initial conditions defined by the main neural turn 
     data = getInitialConditions(data);
-    
-    % Define the IC manifold 
     data = getManifold(data);
-
-    % Project neural state onto manifold to infer instant. neural direction
     data = getNeuralDirection(data);
-    
-    % Compute rasters and PSTHs aligned to each target onset 
-    data = getRasterPSTH_perTarg(data, 'alignedTarg', [-0.2 0.8]);
 
-    % Compute rasters and PSTHs aligned to each movement onset 
-    data = getRasterPSTH_perTarg(data, 'alignedMove', [-0.5 0.5]);
+    % Rasters / PSTHs and factors aligned to target and movement onsets
+    data = getRasterPSTH_perTarg(data, 'alignedTarg', win_targ);
+    data = getRasterPSTH_perTarg(data, 'alignedMove', win_move);
+    data = getFactors_perTarg(data, 'alignedTarg', win_targ);
+    data = getFactors_perTarg(data, 'alignedMove', win_move_factors);
 
-    % Compute factors aligned to each target onset 
-    data = getFactors_perTarg(data, 'alignedTarg', [-0.2 0.8]);
-
-    % Compute factors aligned to each movement onset 
-    data = getFactors_perTarg(data, 'alignedMove', [-0.3 0.7]);
-
-    % Compute the participation ratio of dynamics aligned to Targ onset
+    % Dimensionality and optimal lag between neural and hand directions
     data = getParticipationRatio(data, 'alignedTarg');
-
-    % Compute the participation ratio of dynamics aligned to Move onset
     data = getParticipationRatio(data, 'alignedMove');
-
-    % Compute the optimal time lag between neural and hand direction
     data = getOTL(data);
-    
-    save([cfg.datadir session '/' session '_gpfa'], 'data')
 
+    saveSession(data, session, 'gpfa')
 end
 
 disp('Done.')

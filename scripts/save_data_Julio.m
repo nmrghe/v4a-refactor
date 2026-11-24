@@ -1,11 +1,14 @@
-% Use this script to send GPFA data to Julio
+%% SAVE_DATA_JULIO - export the GPFA factors and hand data of a session
+% for Julio, as <session>_gpfa_concat.mat (variable dat) in the current folder.
 
 ccc;
+cfg = v4a_config();
 
-session = 'j210702-land';
-% session = 'y180911-land';
+%% Parameters
+session = 'j210702-land'; % or 'y180911-land'
 
-load([session '_gpfa'])
+%% Export
+data = loadSession(session, 'gpfa');
 
 dat.session = data.fname;
 dat.hand_x = data.hand_x;

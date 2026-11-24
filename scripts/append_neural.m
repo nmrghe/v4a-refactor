@@ -1,23 +1,27 @@
-% Clear workspace
+%% APPEND_NEURAL - recompute part of the neural pipeline on existing files
+%
+% Loads data/<session>/<session>_gpfa.mat, recomputes the prep subspace
+% and the states aligned per target (same parameters as save_neural), and
+% saves the file back. Use it after changing these functions, instead of
+% re-running the whole (slow) save_neural.
+
 ccc;
 cfg = v4a_config();
 
-% Load session of interest
-sessions = cfg.sessions; % default list, see utils/v4a_config.m
+%% Parameters
+sessions = cfg.sessions;   % default list, see utils/v4a_config.m
 
-nSession = length(sessions);
-for iSession = 1:nSession
-
+%% Process every session
+for iSession = 1:length(sessions)
     disp(['Saving session #' num2str(iSession)])
-    
     session = sessions{iSession};
-    load([cfg.datadir session '/' session '_gpfa.mat'])
+    data = loadSession(session, 'gpfa');
 
-    data = getPrepSubspace(data); 
+    data = getPrepSubspace(data);
     data = getStateAlignedPerTarg(data, 'alignedTarg', [-0.2 0.8]);
     data = getStateAlignedPerTarg(data, 'alignedMove', [-0.5 0.5]);
-    save([cfg.datadir session '/' session '_gpfa'], 'data')
 
+    saveSession(data, session, 'gpfa')
 end
 
 disp('Done.')
