@@ -1,5 +1,5 @@
-%% ANALYSIS_MISSEDTARGETS - "error trials": the hand stopped near a target
-% without reaching it, and had to go back to it
+%% ANALYSIS_MISSEDTARGETS - "error trials": the hand passed close to a
+% target without touching it, and had to come back to it
 %
 % Loads data/<session>/<session>_behavior.mat (or _gpfa.mat) and detects
 % the misses of every trial with getMissedTargets (see its header for the
@@ -8,9 +8,9 @@
 % - missedTargets_perTrial : hand path of every trial (8 x 8 = 64 trials per
 %   page, all pages in one pdf, as plotHandTraj2D_perTrial in plot_behavior),
 %   from the onset of target 2 to the time the last target is reached.
-%   Misses are highlighted: red cross at the hand position of the miss,
-%   missed submovement in orange, correction (miss -> target reached) in
-%   red, missed target filled. Error trials have a red title.
+%   Misses are highlighted: red cross at the closest approach, near pass in
+%   orange, return to the target (miss -> target reached) in red, missed
+%   target filled. Error trials have a red title.
 % - missedTargets_summary : all hand paths with the misses, distance of the
 %   misses to the target edge, and proportion of reaches with a miss for
 %   every reach of the trial and for every target position.
@@ -23,7 +23,7 @@ cfg = v4a_config();
 sessions = cfg.sessions; % default list, see utils/v4a_config.m
 savefig = 1;
 stage = 'behavior';      % 'behavior' or 'gpfa' (both contain the hand data)
-missParams = {'SpeedFrac', 0.2, 'MaxDistFactor', 3, 'MinApproach', 1}; % see getMissedTargets
+missParams = {'MaxDist', 2, 'MinRecede', 0.5}; % in target radii, see getMissedTargets
 nTrialPerPage = 64;      % trials per pdf page (8 x 8), must be a perfect square
 showFig = 'off';         % show the per-trial pages while plotting
 
@@ -89,7 +89,7 @@ function plotTrialsWithMisses(data, nTrialPerPage, showFig)
                 title(['Trial ' num2str(iTrial) ' (' num2str(length(iMiss)) ' miss)'], 'FontSize', 7, 'Color', 'r')
             end
         end
-        subtitle([data.fname ' - misses: x, missed submovement: orange, correction: red']);
+        subtitle([data.fname ' - closest approach: x, near pass: orange, return to the target: red']);
         tightfig;
         saveFigure(gcf, data, 'missedTargets_perTrial', iPage>1)
         if strcmp(showFig, 'off')
@@ -100,7 +100,7 @@ function plotTrialsWithMisses(data, nTrialPerPage, showFig)
 end
 
 function plotMiss(data, k, x0, y0)
-% Missed submovement (orange), correction up to the target (red) and miss position (x)
+% Near pass (orange), return to the target (red) and closest approach (x)
     iTrial = data.miss.trial(k);
     ind_missed = findIndex(data.miss.t_start(k), data.behav_t):findIndex(data.miss.t_miss(k), data.behav_t);
     ind_corr = findIndex(data.miss.t_miss(k), data.behav_t):findIndex(data.miss.t_reached(k), data.behav_t);
@@ -144,7 +144,7 @@ function plotMissSummary(data)
     if ~isempty(m.dist)
         histogram(m.dist, 'FaceColor', 'k')
     end
-    xlabel('Hand to target edge at the miss (cm)')
+    xlabel('Hand to target edge at the closest approach (cm)')
     ylabel('# misses')
     fixTicks
 
