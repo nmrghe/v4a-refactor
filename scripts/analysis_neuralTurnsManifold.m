@@ -16,11 +16,11 @@
 %    the trial structure; part of any prediction may come from both
 %    directions being related to the target directions of the trial.
 %
-% Figures (saved in figs/<session>/neural/turns/ if savefig):
-% - neuralTurns_manifold : turn states on the manifold, radius ratio and
-%   distance to the manifold, turns vs all states
-% - neuralTurns_handDirPrediction : decoded vs hand segment direction,
-%   prediction error vs null, error vs neural-hand turn lag
+% One figure per session (figs/<session>/neural/turns/neuralTurns.pdf if savefig):
+% - top row    : turn states on the manifold (with a direction color wheel),
+%                radius ratio and distance to the manifold, turns vs all states
+% - bottom row : decoded vs hand segment direction, prediction error vs
+%                null, error vs neural-hand turn lag
 % The statistics of all sessions are printed as a table at the end.
 
 ccc;
@@ -43,8 +43,7 @@ for iSession = 1:length(sessions)
 
     data = getTurnSegments(data, maxLag, period);
     s = turnStats(data.turnSeg, nShuffle);
-    plotTurnsOnManifold(data, s)
-    plotHandDirPrediction(data, s)
+    plotNeuralTurns(data, s)
 
     s = rmfield(s, {'err', 'err_null'});
     s.session = string(session);
@@ -86,13 +85,24 @@ function s = turnStats(ts, nShuffle)
     s.p_err = (1 + sum(s.err_null <= s.mean_err))/(1 + nShuffle); % one-sided permutation test
 end
 
-function plotTurnsOnManifold(data, s)
-% Turn states on the manifold, and their radius ratio / distance to the
-% manifold compared with all the neural states of the period
-    ts = data.turnSeg;
-    figure;
+function plotNeuralTurns(data, s)
+% One figure, 2 x 3 panels: position of the turns relative to the manifold
+% (top row) and prediction of the hand direction (bottom row)
+    fig_fullscreen;
+    plotTurnsOnManifold(data, s)
+    plotHandDirPrediction(data, s)
+    subtitle(sprintf('%d neural turns (%s period), %d hand segments (%.0f%% of turns synched within %d ms)', ...
+        s.nTurn, data.turnSeg.period, s.nSegment, 100*s.fracSynched, round(1e3*data.turnSeg.maxLag)));
+    annotation('textbox', [0,0,1,1], 'string', data.fname, 'LineStyle', 'none');
+    saveFigure(gcf, data, 'neuralTurns')
+end
 
-    subplot(1, 3, 1)
+function plotTurnsOnManifold(data, s)
+% Top row: turn states on the manifold, and their radius ratio / distance
+% to the manifold compared with all the neural states of the period
+    ts = data.turnSeg;
+
+    subplot(2, 3, 1)
     scatter(ts.all.state(:, 1), ts.all.state(:, 2), 2, [0.7 0.7 0.7], 'filled')
     hold on
     scatter(ts.state(:, 1), ts.state(:, 2), 10, data.cmap2(ts.decoded_dir+1, :), 'filled')
@@ -105,7 +115,7 @@ function plotTurnsOnManifold(data, s)
     fixTicks
     plotColorWheel(gca, data.cmap2); % which color is which direction
 
-    subplot(1, 3, 2)
+    subplot(2, 3, 2)
     edges = 0:0.1:max([2; ts.radius_ratio; ts.all.radius_ratio]);
     histogram(ts.all.radius_ratio, edges, 'Normalization', 'probability', 'FaceColor', [0.7 0.7 0.7])
     hold on
@@ -115,32 +125,28 @@ function plotTurnsOnManifold(data, s)
     xlabel('Radius ratio (1 = on the manifold)')
     ylabel('Proportion')
     legend('All states', 'Neural turns')
-    title(sprintf('median %.2f vs %.2f (p = %.2g)', s.median_ratio_turns, s.median_ratio_all, s.p_ratio))
+    title(sprintf('Median: turns %.2f vs all %.2f (p = %.2g)', s.median_ratio_turns, s.median_ratio_all, s.p_ratio))
     fixTicks
 
-    subplot(1, 3, 3)
+    subplot(2, 3, 3)
     edges = linspace(0, max([ts.dist_manifold; ts.all.dist_manifold]), 30);
     histogram(ts.all.dist_manifold, edges, 'Normalization', 'probability', 'FaceColor', [0.7 0.7 0.7])
     hold on
     histogram(ts.dist_manifold, edges, 'Normalization', 'probability', 'FaceColor', 'k', 'FaceAlpha', 0.5)
     xlabel('Distance to the manifold (a.u.)')
     ylabel('Proportion')
-    title(sprintf('median %.2f vs %.2f (p = %.2g)', s.median_dist_turns, s.median_dist_all, s.p_dist))
+    title(sprintf('Median: turns %.2f vs all %.2f (p = %.2g)', s.median_dist_turns, s.median_dist_all, s.p_dist))
     fixTicks
-
-    subtitle([num2str(s.nTurn) ' neural turns (' ts.period ' period)']);
-    annotation('textbox', [0,0,1,1], 'string', data.fname, 'LineStyle', 'none');
-    saveFigure(gcf, data, 'neuralTurns_manifold')
 end
 
 function plotHandDirPrediction(data, s)
-% Decoded direction at the neural turn vs direction of the following hand
-% segment, prediction error vs null, and error vs lag between the turns
+% Bottom row: decoded direction at the neural turn vs direction of the
+% following hand segment, prediction error vs null, and error vs lag
+% between the turns
     ts = data.turnSeg;
     ok = ~isnan(ts.hand_dir);
-    figure;
 
-    subplot(1, 3, 1)
+    subplot(2, 3, 4)
     scatter(ts.hand_dir(ok), ts.decoded_dir(ok), 10, 'k', 'filled', 'MarkerFaceAlpha', 0.5)
     hold on
     plot([0 360], [0 360], 'r--')
@@ -152,17 +158,19 @@ function plotHandDirPrediction(data, s)
     title(sprintf('circ. corr = %.2f', s.circ_corr))
     fixTicks
 
-    subplot(1, 3, 2)
+    subplot(2, 3, 5)
     histogram(s.err_null, 'Normalization', 'probability', 'FaceColor', [0.7 0.7 0.7])
     hold on
     xline(s.mean_err, 'r-', 'LineWidth', 2)
+    xl = [min([s.err_null; s.mean_err]) max([s.err_null; s.mean_err])];
+    xlim(xl + [-0.1 0.1]*max(diff(xl), 1)) % make sure the data line is visible
     xlabel('Mean prediction error (deg)')
     ylabel('Proportion of permutations')
     legend('Null (permuted)', 'Data')
-    title(sprintf('%.1f vs %.1f deg (p = %.3g)', s.mean_err, s.mean_err_null, s.p_err))
+    title(sprintf('Mean error: data %.1f vs null %.1f deg (p = %.3g)', s.mean_err, s.mean_err_null, s.p_err))
     fixTicks
 
-    subplot(1, 3, 3)
+    subplot(2, 3, 6)
     scatter(ts.lag(ok)*1e3, s.err, 10, 'k', 'filled', 'MarkerFaceAlpha', 0.5)
     hold on
     xline(0, 'k--')
@@ -170,10 +178,6 @@ function plotHandDirPrediction(data, s)
     ylabel('Prediction error (deg)')
     ylim([0 180])
     yticks(0:45:180)
-    title(sprintf('%d segments (%.0f%% of turns synched)', s.nSegment, 100*s.fracSynched))
+    title('Error vs lag between the turns')
     fixTicks
-
-    subtitle('Decoded direction at neural turn vs next hand segment');
-    annotation('textbox', [0,0,1,1], 'string', data.fname, 'LineStyle', 'none');
-    saveFigure(gcf, data, 'neuralTurns_handDirPrediction')
 end
