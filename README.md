@@ -53,6 +53,7 @@ Every script starts with a header describing what it does and the figures it pro
 | `analysis_handVSneural_dir` | lag between neural (decoded) and hand direction; optional DTW and decoded hand path |
 | `analysis_decoding_mismatch` | decoding error along the hand path, data vs null |
 | `analysis_neuralVShandTurns` | synchrony between neural and hand turns |
+| `analysis_turnCounts` | correlation across trials between the number of hand turns and neural turns (raw, controlling for duration, and as rates) |
 | `analysis_neural_velocity` | neural vs hand speed per trial, with their turns |
 | `analysis_expansion_rotation` | expansion (area) and scaling/rotation of the condition states over time |
 | `analysis_land_manifold` | goodness of fit of the IC manifold, for different predictors of the reach direction |
