@@ -5,7 +5,8 @@
 % the misses of every trial with getMissedTargets (see its header for the
 % definition and the parameters below). Figures (saved in
 % figs/<session>/behavior/missedTargets/ if savefig):
-% - missedTargets_perTrial : hand path of every trial (25 trials per page),
+% - missedTargets_perTrial : hand path of every trial (8 x 8 = 64 trials per
+%   page, all pages in one pdf, as plotHandTraj2D_perTrial in plot_behavior),
 %   from the onset of target 2 to the time the last target is reached.
 %   Misses are highlighted: red cross at the hand position of the miss,
 %   missed submovement in orange, correction (miss -> target reached) in
@@ -20,10 +21,10 @@ cfg = v4a_config();
 
 %% Parameters
 sessions = cfg.sessions; % default list, see utils/v4a_config.m
-savefig = 0;
+savefig = 1;
 stage = 'behavior';      % 'behavior' or 'gpfa' (both contain the hand data)
 missParams = {'SpeedFrac', 0.2, 'MaxDistFactor', 3, 'MinApproach', 1}; % see getMissedTargets
-nTrialPerPage = 25;      % must be a perfect square
+nTrialPerPage = 64;      % trials per pdf page (8 x 8), must be a perfect square
 showFig = 'off';         % show the per-trial pages while plotting
 
 plots.perTrial = true;
@@ -83,9 +84,9 @@ function plotTrialsWithMisses(data, nTrialPerPage, showFig)
             axis equal
             set(gca, 'XTick', [], 'YTick', []);
             if isempty(iMiss)
-                title(['Trial ' num2str(iTrial)], 'FontSize', 8)
+                title(['Trial ' num2str(iTrial)], 'FontSize', 7)
             else
-                title(['Trial ' num2str(iTrial) ' - ' num2str(length(iMiss)) ' miss'], 'FontSize', 8, 'Color', 'r')
+                title(['Trial ' num2str(iTrial) ' (' num2str(length(iMiss)) ' miss)'], 'FontSize', 7, 'Color', 'r')
             end
         end
         subtitle([data.fname ' - misses: x, missed submovement: orange, correction: red']);
