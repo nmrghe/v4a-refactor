@@ -10,7 +10,7 @@ The folder is organized as follows:
   - `behavior/` : task structure, hand/eye signals, reaction times, saccades
   - `neural/`   : GPFA, prep subspace, neural turns, initial conditions, IC manifold, PSTHs, dimensionality, neural vs hand direction
   - `helpers/`  : small shared tools (loading/saving sessions, time indices, alignment times, bootstrap bounds, figure saving)
-  - `plotting/` : shared plotting helpers (mean + CI time course, vertical lines)
+  - `plotting/` : shared plotting helpers (mean + CI time course, vertical lines, direction color wheel inset)
   - `gpfa/`, `spikes/` : bundled third-party toolboxes
 - scripts       : scripts used to analyze/visualize the data (`scripts/archive` holds superseded versions)
 - figs          : figures resulting from "scripts" (not synched on git)

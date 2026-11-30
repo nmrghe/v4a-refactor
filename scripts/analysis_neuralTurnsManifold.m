@@ -103,6 +103,7 @@ function plotTurnsOnManifold(data, s)
     ylabel('PC 2')
     title('Neural turns (colored by decoded direction)')
     fixTicks
+    plotColorWheel(gca, data.cmap2); % which color is which direction
 
     subplot(1, 3, 2)
     edges = 0:0.1:max([2; ts.radius_ratio; ts.all.radius_ratio]);
