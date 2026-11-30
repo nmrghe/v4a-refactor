@@ -3,7 +3,15 @@
 %
 % Loads data/<session>/<session>_gpfa.mat. Each frame shows:
 % - top left  : hand (and optionally eye) position, with the targets that
-%               are on, the hand path since the last target and hand turns
+%               are on, the hand path since the last target and hand turns.
+%               With opt.show_turn_arrows, an arrow is pinned at the hand
+%               position of every hand turn (and stays until the end of the
+%               trial), pointing in the direction decoded at the closest
+%               neural turn (within +/- opt.arrow_maxLag, see
+%               getHandTurnDecodedDir) and colored like the manifold. One
+%               arrow per dip of the hand speed between two movements (speed
+%               peaks above opt.arrow_minSpeed), so that tracking jitter at
+%               rest does not produce arrows
 % - top right : neural state in the prep subspace, its path since the last
 %               target, neural turns, and the IC manifold (colored by angle);
 %               inset: decoded direction (arrow length = distance to the
@@ -12,7 +20,8 @@
 %               time, and raster of the most modulated units around t
 %               bottomPanels = 'pc34'   -> projections on PC3 and PC4
 % Trials are grouped in blocks of nTrialPerBlock trials, one video per block,
-% saved in figs/<session>/neural/ (if savefig).
+% saved in figs/<session>/neural/ (if savefig); '_turnArrows' is added to
+% the name of the videos with the turn arrows.
 
 ccc;
 cfg = v4a_config();
@@ -35,6 +44,10 @@ opt.show_hand_turns = 1;
 opt.show_eye = 0;
 opt.show_saccades = 0;
 opt.alpha_val = 0.5;         % transparency of the paths
+opt.show_turn_arrows = 1;    % arrow at every hand turn, pointing to the decoded direction
+opt.arrow_maxLag = 0.2;      % s, max lag between the hand turn and the neural turn used
+opt.arrow_minSpeed = 5;      % cm/s, one arrow per dip of hand speed between movements (0 = all hand turns)
+opt.arrow_length = 1;        % cm
 visible = 'off';             % show every frame while rendering
 
 %% Render every session
@@ -42,6 +55,9 @@ for iSession = 1:length(sessions)
     session = sessions{iSession};
     data = loadSession(session, 'gpfa');
     data = getNeuralTurns(data); % temporary: recompute with the latest version
+    if opt.show_turn_arrows
+        data = getHandTurnDecodedDir(data, opt.arrow_maxLag, opt.arrow_minSpeed);
+    end
     data = initFigureOutput(data, session, 'neural', savefig);
 
     if strcmp(bottomPanels, 'raster')
@@ -94,6 +110,9 @@ for iSession = 1:length(sessions)
             switch bottomPanels
                 case 'raster', name = 'withRaster';
                 case 'pc34',   name = 'withPC3';
+            end
+            if opt.show_turn_arrows
+                name = [name '_turnArrows'];
             end
             writerObj = VideoWriter([data.savepath 'video_neuralTraj_prepSubspace_' name '_trial_' ...
                 num2str(trials(1)) 'to' num2str(trials(end))], vid_extension);
@@ -220,6 +239,9 @@ function plotBehaviorPanel(data, opt, tr, fr)
     list_targon = data.target_seq(iTrial, find((tt >= tr.targon_times).*(tt < tr.targoff_times)));
     plotTarget(data, 'centered', 'filled', list_targon);
     hold on
+    if opt.show_turn_arrows
+        plotTurnArrows(data, opt, tr, fr)
+    end
     offset = 1.5;
     axis([min(data.target_x)-offset-data.target_x(1) max(data.target_x)+offset-data.target_x(1) ...
         min(data.target_y)-offset-data.target_y(1) max(data.target_y)+offset-data.target_y(1)])
@@ -228,6 +250,27 @@ function plotBehaviorPanel(data, opt, tr, fr)
     title('Behavior')
     set(gca, 'TickDir', 'out');
     set(gca, 'box', 'off')
+end
+
+function plotTurnArrows(data, opt, tr, fr)
+% Arrows pinned at the hand turns that already happened (t_hand <= tt),
+% pointing in the direction decoded at the closest neural turn, colored by
+% that direction (data.cmap2, as the manifold). Hand turns without a
+% neural turn within opt.arrow_maxLag are marked with a grey dot only.
+    h = data.handTurnDir;
+    x0 = data.target_x(1); y0 = data.target_y(1);
+    for k = find(h.trial == tr.iTrial & h.t_hand <= fr.tt)'
+        if isnan(h.decoded_dir(k))
+            plot(h.x(k)-x0, h.y(k)-y0, '.', 'Color', [0.6 0.6 0.6], 'MarkerSize', 12)
+        else
+            color = data.cmap2(h.decoded_dir(k)+1, :);
+            plot(h.x(k)-x0, h.y(k)-y0, '.', 'Color', color, 'MarkerSize', 12)
+            hold on
+            quiver(h.x(k)-x0, h.y(k)-y0, opt.arrow_length*cosd(h.decoded_dir(k)), ...
+                opt.arrow_length*sind(h.decoded_dir(k)), 0, 'Color', color, 'LineWidth', 2, 'MaxHeadSize', 0.8)
+        end
+        hold on
+    end
 end
 
 function plotNeuralPanel(data, opt, tr, fr)
