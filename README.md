@@ -56,6 +56,7 @@ Every script starts with a header describing what it does and the figures it pro
 | `analysis_turnCounts` | correlation across trials between the number of hand turns and neural turns (raw, controlling for duration, and as rates), and affine fit (OLS and TLS) to test slope = 1 and offset = 0 |
 | `analysis_neuralTurnsManifold` | position of the neural turns relative to the IC manifold, and prediction of the next hand segment direction by the direction decoded at the neural turn |
 | `analysis_missedTargets` | detection of near passes, where the hand passed close to a target without touching it and had to come back ("error trials"), per-trial hand paths with the misses highlighted, and miss statistics |
+| `analysis_trajectoryClusters` | k-means clustering of the hand trajectories (2D path shape, path with timing, or speed profile), nominal trajectory of every cluster and variability around it |
 | `analysis_neural_velocity` | neural vs hand speed per trial, with their turns |
 | `analysis_expansion_rotation` | expansion (area) and scaling/rotation of the condition states over time |
 | `analysis_land_manifold` | goodness of fit of the IC manifold, for different predictors of the reach direction |
