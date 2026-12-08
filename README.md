@@ -73,6 +73,7 @@ Every script starts with a header describing what it does and the figures it pro
 | `analysis_turnCounts` | correlation across trials between the number of hand turns and neural turns (raw and controlling for duration), affine fit (OLS and TLS) to test slope = 1 and offset = 0, and comparison of the hand and neural turn rates (violin plots, paired test) |
 | `analysis_neuralTurnsManifold` | position of the neural turns relative to the IC manifold, and prediction of the next hand segment direction by the direction decoded at the neural turn |
 | `analysis_neuralTurnsHandPhase` | do neural turns lock to hand speed minima AND maxima (and only to them)? Lag probabilities of the closest hand min / max, hand speed phase at the neural turns vs a trial-shuffled null |
+| `analysis_directionModels` | is the decoded neural direction a continuous, lagged copy of the hand direction, or updated discretely at neural turns to the direction of the next submovement? Model errors and rotation within the intervals between neural turns |
 | `analysis_missedTargets` | detection of near passes, where the hand passed close to a target without touching it and had to come back ("error trials"), per-trial hand paths with the misses highlighted, and miss statistics |
 | `analysis_trajectoryClusters` | k-means clustering of the hand trajectories (2D path shape, path with timing, or speed profile), nominal trajectory of every cluster and variability around it |
 | `analysis_neural_velocity` | neural vs hand speed per trial, with their turns |
