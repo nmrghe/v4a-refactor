@@ -32,9 +32,14 @@ Every function in `utils/` starts with a header that says what it computes, whic
 4. Third-party code bundled in `utils/`: `gpfa/` (Yu et al., GPFA toolbox; results are written to `data/gpfa_runs/`) and `spikes/` (cortex-lab spikes toolbox).
 
 ## GETTING CODE UPDATES
-The code is updated on GitHub; the data never leaves your machine (`data/`, `figs/` and `v4a_config_local.m` are ignored by git).
-- Run `v4a_update` in MATLAB to pull the latest code (or add `addpath('<path to the repository>'); v4a_update` to your `startup.m` to update every time MATLAB starts). It does nothing if you modified tracked files, and tells you which ones.
-- Put your machine-specific settings (data folders, sessions) in `v4a_config_local.m`: copy `v4a_config_local_example.m` and edit it. Do not edit `utils/v4a_config.m`, which is shared.
+This refactored code lives in its own repository, `nmrghe/v4a-refactor` (the original `nmrghe/v4a` is left unchanged). New code is pushed there; the data never leaves your machine (`data/`, `figs/` and `v4a_config_local.m` are ignored by git).
+
+First time, on your machine:
+1. Clone the repository into a new folder, e.g. `git clone https://github.com/nmrghe/v4a-refactor.git ~/v4a-refactor`.
+2. Copy `v4a_config_local_example.m` to `v4a_config_local.m` and point it to your existing data, e.g. `cfg.datadir = '/Users/<you>/v4a/data/';` and `cfg.figdir = '/Users/<you>/v4a/figs/';` (nothing needs to be copied). Do not edit `utils/v4a_config.m`, which is shared.
+3. In MATLAB, remove the original v4a folders from the path (its functions have the same names), then `addpath(genpath('~/v4a-refactor/utils'))`.
+
+Then, to get the latest code: run `v4a_update` in MATLAB, or add `addpath('~/v4a-refactor'); v4a_update` to your `startup.m` to update every time MATLAB starts. It does nothing if you modified tracked files, and tells you which ones.
 
 ## PIPELINE
 Each step reads the output of the previous one (files in `data/<session>/`, loaded with `loadSession(session, stage)`):

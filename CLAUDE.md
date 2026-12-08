@@ -19,6 +19,10 @@ Every time code is added or changed, explain it to the user in the reply:
 - Keep the existing names of the `data` fields: saved `.mat` files and other scripts depend on them.
 - New scripts and functions are listed in the README.
 
+## Repository
+
+All changes are pushed to `nmrghe/v4a-refactor` (branch `main`), which the user pulls with `v4a_update`. The original `nmrghe/v4a` must not be modified.
+
 ## Data stays on the user's machine
 
 The data (`data/`, `figs/`, raw files) is never committed or uploaded. Code is tested on synthetic data in the cloud; the user runs it on the real data locally, after pulling the code with `v4a_update`.
