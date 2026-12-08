@@ -29,7 +29,8 @@ function v4a_update()
     [~, modified] = git('status --porcelain --untracked-files=no');
     if ~isempty(strtrim(modified))
         warning(['v4a_update: not updated, these files have local changes:\n%s' ...
-            'Commit them (git commit) or discard them (git checkout -- <file>) and run v4a_update again.'], modified);
+            'Push them first with v4a_push(''description''), which also gets the new code,\n' ...
+            'or discard them (git checkout -- <file>) and run v4a_update again.'], modified);
         return
     end
 

@@ -12,3 +12,17 @@ Icon?
 
 # Machine-specific settings (see v4a_config_local_example.m)
 v4a_config_local.m
+
+# Data, figure and video files are never pushed, wherever they are
+# (files already tracked, e.g. utils/io/codeLib.mat, stay tracked)
+*.mat
+*.pdf
+*.png
+*.jpg
+*.fig
+*.avi
+*.mp4
+*.nev
+*.ns2
+*.ns6
+*.npy

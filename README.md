@@ -41,6 +41,13 @@ First time, on your machine:
 
 Then, to get the latest code: run `v4a_update` in MATLAB, or add `addpath('~/v4a-refactor'); v4a_update` to your `startup.m` to update every time MATLAB starts. It does nothing if you modified tracked files, and tells you which ones.
 
+To send your own code changes: `v4a_push('what you changed')` in MATLAB. It commits the files you changed or added (data, figures, videos and `v4a_config_local.m` are never included), gets the changes pushed in the meantime (e.g. by Claude), puts yours on top, and pushes. Pushing needs your machine to be authenticated on GitHub, once (an SSH key, no extra software needed):
+1. In Terminal: `ssh-keygen -t ed25519` (press Enter at every question), then `pbcopy < ~/.ssh/id_ed25519.pub`.
+2. On GitHub: Settings > SSH and GPG keys > New SSH key, paste, save.
+3. In Terminal, in the repository folder: `git remote set-url origin git@github.com:nmrghe/v4a-refactor.git`.
+
+If `v4a_push` reports a conflict (you and someone else changed the same lines), nothing is pushed and your commit stays on your machine. Either ask Claude to integrate your change (it is in your commit), or, in Terminal in the repository folder: `git pull --rebase`, edit the listed files to keep the right version (between the `<<<<<<<` and `>>>>>>>` markers), then `git add <file>`, `git rebase --continue`, and `v4a_push` again.
+
 ## PIPELINE
 Each step reads the output of the previous one (files in `data/<session>/`, loaded with `loadSession(session, stage)`):
 

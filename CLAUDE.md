@@ -21,7 +21,7 @@ Every time code is added or changed, explain it to the user in the reply:
 
 ## Repository
 
-All changes are pushed to `nmrghe/v4a-refactor` (branch `main`), which the user pulls with `v4a_update`. The original `nmrghe/v4a` must not be modified.
+All changes are pushed to `nmrghe/v4a-refactor` (branch `main`), which the user pulls with `v4a_update`. The original `nmrghe/v4a` must not be modified. The user also pushes changes (with `v4a_push`): fetch `main` and start from it before every change, integrate the user's commits (never rewrite or force-push over them), and mention in the reply when the user's changes were integrated.
 
 ## Data stays on the user's machine
 
