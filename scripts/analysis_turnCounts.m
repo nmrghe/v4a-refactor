@@ -6,6 +6,14 @@
 % turns of every trial within a period (getTurnCounts) and correlates the
 % counts across trials.
 %
+% The neural trajectory also turns when the hand starts moving from rest
+% (initial condition), with no hand turn (the hand accelerates from rest).
+% With excludeOnsetTurn (default), turns are counted from the onset of the
+% first movement (data.move_t(:, 1)) and the neural turn closest to it
+% (within +/- onsetWin) is not counted; the % of trials where it is found,
+% its median lag to the movement onset, and the chance % (same search at
+% an arbitrary time of the movement) are reported (see getTurnCounts).
+%
 % Longer trials have more turns of both kinds, which alone creates a
 % positive correlation. The script therefore also reports:
 % - the partial correlation of the counts controlling for the duration
@@ -39,6 +47,8 @@ cfg = v4a_config();
 sessions = cfg.sessions; % default list, see utils/v4a_config.m
 savefig = 1;
 period = 'movement';     % 'movement' (target 2 onset -> last target reached) or 'trial'
+excludeOnsetTurn = true; % start at movement onset and do not count the neural turn at movement onset
+onsetWin = 0.2;          % s, max distance between the movement onset and the neural onset turn
 nBoot = 1000;            % bootstrap resamples for the TLS confidence intervals
 rng('default');          % reproducible bootstrap
 
@@ -49,7 +59,7 @@ for iSession = 1:length(sessions)
     data = loadSession(session, 'gpfa');
     data = initFigureOutput(data, session, 'neural/turns', savefig);
 
-    data = getTurnCounts(data, period);
+    data = getTurnCounts(data, period, 'ExcludeOnset', excludeOnsetTurn, 'OnsetWin', onsetWin);
     s = turnCountStats(data.turnCount, nBoot);
     s.session = string(session);
     stats = [stats; struct2table(s)];
@@ -71,6 +81,11 @@ function s = turnCountStats(tc, nBoot)
     s.nTrial = sum(ok);
     s.meanHandTurns = mean(nHand);
     s.meanNeuralTurns = mean(nNeural);
+    if tc.excludeOnset
+        s.fracOnsetTurn = mean(tc.onsetTurnFound(ok));                 % trials with a neural onset turn
+        s.medianOnsetLag = median(tc.onsetTurnLag(ok & tc.onsetTurnFound)); % s, onset turn - movement onset
+        s.fracOnsetTurn_chance = nanmean(tc.onsetTurnFound_chance(ok));  % same search at an arbitrary time of the movement
+    end
     [s.r_counts, s.p_counts] = corr(nHand, nNeural, 'Type', 'Pearson');
     [s.rho_counts, s.p_rho_counts] = corr(nHand, nNeural, 'Type', 'Spearman');
     [s.r_partial, s.p_partial] = partialcorr(nHand, nNeural, tc.duration(ok));
@@ -177,7 +192,13 @@ function plotTurnCounts(data, s)
     title('Longer periods have more turns')
     fixTicks
 
-    subtitle(['Turns per trial (' tc.period ' period, ' num2str(s.nTrial) ' trials)']);
+    figTitle = ['Turns per trial (' tc.period ' period, ' num2str(s.nTrial) ' trials)'];
+    if tc.excludeOnset
+        figTitle = sprintf(['%s - counted from movement onset; neural onset turn found in %.0f%% of trials ' ...
+            '(chance %.0f%%, median lag %+.0f ms), not counted'], figTitle, 100*s.fracOnsetTurn, ...
+            100*s.fracOnsetTurn_chance, 1e3*s.medianOnsetLag);
+    end
+    subtitle(figTitle);
     annotation('textbox', [0,0,1,1], 'string', data.fname, 'LineStyle', 'none');
     saveFigure(gcf, data, ['turnCounts_' tc.period])
 end
