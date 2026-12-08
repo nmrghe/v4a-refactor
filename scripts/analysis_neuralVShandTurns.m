@@ -15,7 +15,7 @@ ccc;
 cfg = v4a_config();
 
 %% Parameters
-sessions = {'j210702-land'}; % e.g. cfg.sessions
+sessions = cfg.sessions;
 savefig = 0;
 
 %% Run every session
