@@ -4,23 +4,18 @@ function data = getTurnCounts(data, period, varargin)
 %
 % data = getTurnCounts(data)
 % data = getTurnCounts(data, period)
-% data = getTurnCounts(data, period, 'ExcludeOnset', true, 'OnsetWin', 0.2)
+% data = getTurnCounts(data, period, 'ExcludeFirstNeuralTurn', true)
 % - period : 'movement' (default) -> from the onset of target 2 (first
 %                                    peripheral target) to the time the
 %                                    last target is reached
 %            'trial'                -> the whole recorded trial (neural_t)
-% - 'ExcludeOnset' (default false): the neural trajectory turns when the
-%            hand starts moving from rest (the initial condition), which
-%            has no behavioral counterpart (no minimum of hand speed: the
-%            hand accelerates from rest). With ExcludeOnset:
-%            1) the period starts at the onset of the first movement
-%               (data.move_t(:, 1)) instead of its start above, so the hand
-%               at rest before it (speed minima due to tracking jitter) is
-%               not counted, and
-%            2) the neural turn closest to that movement onset, if within
-%               +/- OnsetWin (s, default 0.2), is the "onset turn" and is
-%               not counted.
-%            Trials without a movement onset (data.move_t NaN) are excluded.
+% - 'ExcludeFirstNeuralTurn' (default false): do not count the first
+%            neural turn of the period. The neural trajectory turns when the
+%            hand starts moving from rest (the initial condition), which has
+%            no behavioral counterpart (the hand accelerates from rest, there
+%            is no minimum of hand speed); in the 'movement' period, this is
+%            expected to be the first neural turn. Its lag to the movement
+%            onset (data.move_t(:, 1)) is returned to check it.
 %
 % Turns are the minima of hand speed / neural speed found by
 % getNeuralTurns (hand_turnId_singleTrial, neural_turnId_singleTrial,
@@ -28,33 +23,25 @@ function data = getTurnCounts(data, period, varargin)
 %
 % REQUIRES: data.hand_turnId_singleTrial, data.neural_turnId_singleTrial,
 %           data.neural_t, data.targon_t, data.targreached_t (and
-%           data.move_t with ExcludeOnset)
+%           data.move_t with ExcludeFirstNeuralTurn)
 % ADDS data.turnCount with fields:
-% - period, excludeOnset, onsetWin : the settings used
+% - period, excludeFirstNeuralTurn : the settings used
 % - win      : [nTrial x 2] start and end of the period (s, trial clock)
 % - duration : [nTrial x 1] duration of the period (s)
 % - nHand, nNeural       : [nTrial x 1] number of turns in the period
 % - rateHand, rateNeural : [nTrial x 1] turns per second
-% With ExcludeOnset, also:
-% - onsetTurnFound : [nTrial x 1] true if an onset turn was found (and removed)
-% - onsetTurnLag   : [nTrial x 1] time of the onset turn - movement onset (s, NaN if none)
-% - onsetTurnFound_chance : [nTrial x 1] chance level: probability that a
-%                  neural turn is within +/- OnsetWin of an arbitrary time of
-%                  the movement, i.e. the fraction of the neural bins from
-%                  movement onset + OnsetWin to the end of the period that
-%                  have a neural turn within +/- OnsetWin. When neural turns
-%                  are frequent, a turn falls in the window by chance:
-%                  onsetTurnFound means something only if clearly above it.
+% With ExcludeFirstNeuralTurn, also:
+% - firstNeuralTurn_t   : [nTrial x 1] time of the excluded turn (s, NaN if no turn)
+% - firstNeuralTurn_lag : [nTrial x 1] its time - movement onset (s): close
+%                         to 0 if it is the turn at movement onset
 
     if nargin < 2 || isempty(period)
         period = 'movement';
     end
     p = inputParser;
-    addParameter(p, 'ExcludeOnset', false);
-    addParameter(p, 'OnsetWin', 0.2);
+    addParameter(p, 'ExcludeFirstNeuralTurn', false);
     parse(p, varargin{:});
-    excludeOnset = p.Results.ExcludeOnset;
-    onsetWin = p.Results.OnsetWin;
+    excludeFirst = p.Results.ExcludeFirstNeuralTurn;
 
     switch period
         case 'movement'
@@ -64,15 +51,10 @@ function data = getTurnCounts(data, period, varargin)
         otherwise
             error('period must be ''movement'' or ''trial''.')
     end
-    if excludeOnset
-        win(:, 1) = data.move_t(:, 1); % start counting at the first movement onset
-    end
 
     nHand = nan(data.nTrial, 1);
     nNeural = nan(data.nTrial, 1);
-    onsetTurnFound = false(data.nTrial, 1);
-    onsetTurnLag = nan(data.nTrial, 1);
-    onsetTurnFound_chance = nan(data.nTrial, 1);
+    firstNeuralTurn_t = nan(data.nTrial, 1);
     for iTrial = 1:data.nTrial
         if any(isnan(win(iTrial, :)))
             continue
@@ -80,22 +62,11 @@ function data = getTurnCounts(data, period, varargin)
         inWin = (data.neural_t' >= win(iTrial, 1)) & (data.neural_t' <= win(iTrial, 2));
         neuralTurns = data.neural_turnId_singleTrial(iTrial, :) & inWin;
 
-        if excludeOnset
-            % onset turn: the neural turn closest to the movement onset
-            % (searched among all the turns of the trial, within +/- onsetWin)
-            ind_turns = find(data.neural_turnId_singleTrial(iTrial, :));
-            [lag, k] = min(abs(data.neural_t(ind_turns) - data.move_t(iTrial, 1)));
-            if ~isempty(lag) && lag <= onsetWin
-                onsetTurnFound(iTrial) = true;
-                onsetTurnLag(iTrial) = data.neural_t(ind_turns(k)) - data.move_t(iTrial, 1);
-                neuralTurns(ind_turns(k)) = false; % not counted (if it was in the period)
-            end
-            % chance level: fraction of the times of the movement (away from
-            % the onset) that have a neural turn within +/- onsetWin
-            t_ctrl = data.neural_t(data.neural_t >= win(iTrial, 1) + onsetWin & data.neural_t <= win(iTrial, 2));
-            if ~isempty(t_ctrl)
-                t_turns = data.neural_t(ind_turns);
-                onsetTurnFound_chance(iTrial) = mean(arrayfun(@(t) any(abs(t_turns - t) <= onsetWin), t_ctrl));
+        if excludeFirst
+            iFirst = find(neuralTurns, 1); % first neural turn of the period
+            if ~isempty(iFirst)
+                firstNeuralTurn_t(iTrial) = data.neural_t(iFirst);
+                neuralTurns(iFirst) = false;
             end
         end
 
@@ -104,18 +75,16 @@ function data = getTurnCounts(data, period, varargin)
     end
 
     data.turnCount.period = period;
-    data.turnCount.excludeOnset = excludeOnset;
-    data.turnCount.onsetWin = onsetWin;
+    data.turnCount.excludeFirstNeuralTurn = excludeFirst;
     data.turnCount.win = win;
     data.turnCount.duration = win(:, 2) - win(:, 1);
     data.turnCount.nHand = nHand;
     data.turnCount.nNeural = nNeural;
     data.turnCount.rateHand = nHand ./ data.turnCount.duration;
     data.turnCount.rateNeural = nNeural ./ data.turnCount.duration;
-    if excludeOnset
-        data.turnCount.onsetTurnFound = onsetTurnFound;
-        data.turnCount.onsetTurnLag = onsetTurnLag;
-        data.turnCount.onsetTurnFound_chance = onsetTurnFound_chance;
+    if excludeFirst
+        data.turnCount.firstNeuralTurn_t = firstNeuralTurn_t;
+        data.turnCount.firstNeuralTurn_lag = firstNeuralTurn_t - data.move_t(:, 1);
     end
 
 end
