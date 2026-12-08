@@ -9,3 +9,6 @@ figs/
 # macOS metadata
 .DS_Store
 Icon?
+
+# Machine-specific settings (see v4a_config_local_example.m)
+v4a_config_local.m

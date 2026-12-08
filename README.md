@@ -19,7 +19,7 @@ Every function in `utils/` starts with a header that says what it computes, whic
 
 ## SETUP
 1. Add `utils/` (with its subfolders) to the MATLAB path, e.g. `addpath(genpath('utils'))` from the repository root.
-2. Check the paths in `utils/v4a_config.m`. It is the single place where folders are defined:
+2. Check the paths in `utils/v4a_config.m` (shared defaults). It is the single place where folders are defined; change them for your machine in `v4a_config_local.m` (see GETTING CODE UPDATES):
    - `datadir` / `figdir` : `data/` and `figs/` inside the repository (scripts can be run from any folder)
    - `rawdir_v4a`, `rawdir_cout`, `ks2dir` : raw Blackrock files and Kilosort2 outputs on the lab server
    - `sessions` : default list of sessions used by the batch scripts
@@ -30,6 +30,11 @@ Every function in `utils/` starts with a header that says what it computes, whic
    - personal helpers: `ccc` (clear/close/clc), `fixTicks`, `fig_fullscreen`, `plotReg`, `center_subplot2x2_horizontal`
    - toolboxes: Statistics & Machine Learning, Signal Processing, Image Processing (`fitgeotform2d`, R2022b+), Mapping (`wrapTo360`)
 4. Third-party code bundled in `utils/`: `gpfa/` (Yu et al., GPFA toolbox; results are written to `data/gpfa_runs/`) and `spikes/` (cortex-lab spikes toolbox).
+
+## GETTING CODE UPDATES
+The code is updated on GitHub; the data never leaves your machine (`data/`, `figs/` and `v4a_config_local.m` are ignored by git).
+- Run `v4a_update` in MATLAB to pull the latest code (or add `addpath('<path to the repository>'); v4a_update` to your `startup.m` to update every time MATLAB starts). It does nothing if you modified tracked files, and tells you which ones.
+- Put your machine-specific settings (data folders, sessions) in `v4a_config_local.m`: copy `v4a_config_local_example.m` and edit it. Do not edit `utils/v4a_config.m`, which is shared.
 
 ## PIPELINE
 Each step reads the output of the previous one (files in `data/<session>/`, loaded with `loadSession(session, stage)`):
