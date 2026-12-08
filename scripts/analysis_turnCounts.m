@@ -32,7 +32,7 @@ cfg = v4a_config();
 
 %% Parameters
 sessions = cfg.sessions; % default list, see utils/v4a_config.m
-savefig = 0;
+savefig = 1;
 period = 'movement';     % 'movement' (target 2 onset -> last target reached) or 'trial'
 nBoot = 1000;            % bootstrap resamples for the TLS confidence intervals
 rng('default');          % reproducible bootstrap
