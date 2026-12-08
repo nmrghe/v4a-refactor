@@ -19,7 +19,9 @@
 % - the comparison of the turn rates (turns per second of the period): are
 %   neural turns as frequent as hand turns? Paired across trials (each
 %   trial gives one hand rate and one neural rate): Wilcoxon signed-rank
-%   test on the per-trial differences rateNeural - rateHand
+%   test on the per-trial differences rateNeural - rateHand. The means of
+%   the two rates and of their per-trial difference are given with their
+%   95% CI (mean +/- t(0.975, n-1) x SEM, n = # trials)
 %
 % Affine fit of the counts, # neural turns = slope * # hand turns + offset,
 % to test whether neural and hand turns match one to one (slope 1, offset 0):
@@ -89,7 +91,11 @@ function s = turnCountStats(tc, nBoot)
     [s.r_partial, s.p_partial] = partialcorr(nHand, nNeural, tc.duration(ok));
     % Turn rates: paired comparison (same trials)
     s.meanRateHand = mean(tc.rateHand(ok));
+    s.rateHand_CI = meanCI(tc.rateHand(ok));
     s.meanRateNeural = mean(tc.rateNeural(ok));
+    s.rateNeural_CI = meanCI(tc.rateNeural(ok));
+    s.meanRateDiff = mean(tc.rateNeural(ok) - tc.rateHand(ok));       % paired: neural - hand, per trial
+    s.rateDiff_CI = meanCI(tc.rateNeural(ok) - tc.rateHand(ok));
     s.medianRateDiff = median(tc.rateNeural(ok) - tc.rateHand(ok));
     s.p_rates = signrank(tc.rateNeural(ok), tc.rateHand(ok));
 
@@ -105,6 +111,13 @@ function s = turnCountStats(tc, nBoot)
     end
     s.tls_slope_CI = prctile(boot(:, 1), [2.5 97.5]);
     s.tls_offset_CI = prctile(boot(:, 2), [2.5 97.5]);
+end
+
+function CI = meanCI(x)
+% 95% confidence interval of the mean of x: mean +/- t(0.975, n-1) x SEM
+    n = length(x);
+    sem = std(x)/sqrt(n);
+    CI = mean(x) + [-1 1]*tinv(0.975, n-1)*sem;
 end
 
 function fit = olsFit(x, y)
@@ -153,12 +166,12 @@ function plotTurnCounts(data, s)
     xlabel('# hand turns')
     ylabel('# neural turns')
     legend('Trials', 'OLS', 'TLS', 'Identity', 'Location', 'northwest')
-    title({sprintf('r = %.2f (p = %.2g), partial r | duration = %.2f (p = %.2g)', ...
-            s.r_counts, s.p_counts, s.r_partial, s.p_partial), ...
-        sprintf('OLS: slope %.2f [%.2f %.2f], offset %.1f [%.1f %.1f]', ...
-            s.ols_slope, s.ols_slope_CI, s.ols_offset, s.ols_offset_CI), ...
-        sprintf('TLS: slope %.2f [%.2f %.2f], offset %.1f [%.1f %.1f]', ...
-            s.tls_slope, s.tls_slope_CI, s.tls_offset, s.tls_offset_CI)})
+    title({sprintf('r = %.2f (p = %.2g)', s.r_counts, s.p_counts), ...
+        sprintf('partial r | duration = %.2f (p = %.2g)', s.r_partial, s.p_partial), ...
+        sprintf('OLS: slope %.2f [%.2f %.2f]', s.ols_slope, s.ols_slope_CI), ...
+        sprintf('        offset %.1f [%.1f %.1f]', s.ols_offset, s.ols_offset_CI), ...
+        sprintf('TLS: slope %.2f [%.2f %.2f]', s.tls_slope, s.tls_slope_CI), ...
+        sprintf('        offset %.1f [%.1f %.1f]', s.tls_offset, s.tls_offset_CI)})
     fixTicks
 
     % Rates: hand vs neural, paired by trial
@@ -174,8 +187,10 @@ function plotTurnCounts(data, s)
     xticklabels({'Hand', 'Neural'})
     ylabel('Turns / s')
     axis square
-    title({sprintf('Mean: hand %.2f, neural %.2f turns/s', s.meanRateHand, s.meanRateNeural), ...
-        sprintf('Median difference %.2f turns/s (signed-rank p = %.2g)', s.medianRateDiff, s.p_rates)})
+    title({'Turns/s, mean [95% CI]', ...
+        sprintf('Hand: %.2f [%.2f %.2f]', s.meanRateHand, s.rateHand_CI), ...
+        sprintf('Neural: %.2f [%.2f %.2f]', s.meanRateNeural, s.rateNeural_CI), ...
+        sprintf('Neural - hand: %.2f [%.2f %.2f], p = %.2g', s.meanRateDiff, s.rateDiff_CI, s.p_rates)})
     fixTicks
 
     % Confound: counts vs duration
