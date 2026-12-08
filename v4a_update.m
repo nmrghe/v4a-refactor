@@ -17,7 +17,7 @@ function v4a_update()
 % modified files are listed so that you can commit or discard them first.
 
     root = fileparts(mfilename('fullpath'));
-    git = @(args) system(['git -C "' root '" ' args]);
+    git = @(args) system(['git --no-pager -C "' root '" ' args]); % no pager: MATLAB's window cannot page
 
     [status, ~] = git('rev-parse --is-inside-work-tree');
     if status ~= 0

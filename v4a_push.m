@@ -23,7 +23,7 @@ function v4a_push(message)
         message = '';
     end
     root = fileparts(mfilename('fullpath'));
-    git = @(args) system(['git -C "' root '" ' args]);
+    git = @(args) system(['git --no-pager -C "' root '" ' args]); % no pager: MATLAB's window cannot page
 
     % 1) Changed / new files (the .gitignore rules exclude data and figures)
     [~, changes] = git('status --porcelain');
