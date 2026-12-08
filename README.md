@@ -10,7 +10,7 @@ The folder is organized as follows:
   - `behavior/` : task structure, hand/eye signals, reaction times, saccades
   - `neural/`   : GPFA, prep subspace, neural turns, initial conditions, IC manifold, PSTHs, dimensionality, neural vs hand direction
   - `helpers/`  : small shared tools (loading/saving sessions, time indices, alignment times, bootstrap bounds, figure saving)
-  - `plotting/` : shared plotting helpers (mean + CI time course, vertical lines, direction color wheel inset)
+  - `plotting/` : shared plotting helpers (mean + CI time course, vertical lines, direction color wheel inset, violin plot)
   - `gpfa/`, `spikes/` : bundled third-party toolboxes
 - scripts       : scripts used to analyze/visualize the data (`scripts/archive` holds superseded versions)
 - figs          : figures resulting from "scripts" (not synched on git)
@@ -70,7 +70,7 @@ Every script starts with a header describing what it does and the figures it pro
 | `analysis_handVSneural_dir` | lag between neural (decoded) and hand direction; optional DTW and decoded hand path |
 | `analysis_decoding_mismatch` | decoding error along the hand path, data vs null |
 | `analysis_neuralVShandTurns` | synchrony between neural and hand turns |
-| `analysis_turnCounts` | correlation across trials between the number of hand turns and neural turns (raw, controlling for duration, and as rates), and affine fit (OLS and TLS) to test slope = 1 and offset = 0 |
+| `analysis_turnCounts` | correlation across trials between the number of hand turns and neural turns (raw and controlling for duration), affine fit (OLS and TLS) to test slope = 1 and offset = 0, and comparison of the hand and neural turn rates (violin plots, paired test) |
 | `analysis_neuralTurnsManifold` | position of the neural turns relative to the IC manifold, and prediction of the next hand segment direction by the direction decoded at the neural turn |
 | `analysis_missedTargets` | detection of near passes, where the hand passed close to a target without touching it and had to come back ("error trials"), per-trial hand paths with the misses highlighted, and miss statistics |
 | `analysis_trajectoryClusters` | k-means clustering of the hand trajectories (2D path shape, path with timing, or speed profile), nominal trajectory of every cluster and variability around it |
