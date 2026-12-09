@@ -12,6 +12,11 @@
 % - hand2D_centerout : hand paths of the center-out reaches (+ condition averages)
 % - hand2D_perCond : hand paths of all reaches, one panel per condition
 % - hand2D_perTrial: hand path of every trial (64 trials per page)
+% - hand2Dseg_perTrial: same, with the path cut into segments at the hand
+%                    speed minima (getHandSegments; segMinProminence > 0
+%                    ignores the small dips, e.g. at rest); segment k of every trial
+%                    has the same color, from dark blue (first segment) to
+%                    yellow (last), so trials can be compared
 
 ccc;
 cfg = v4a_config();
@@ -26,6 +31,7 @@ plots.eyeHeatmap = false;
 plots.hand2D_centerout = false;
 plots.hand2D_perCond = false;
 plots.hand2D_perTrial = false;
+plots.hand2Dseg_perTrial = false; segMinProminence = 0; % cm/s, smallest speed dip that cuts a segment (0 = all minima, as hand_turnId_singleTrial)
 
 %% Plot every session
 nSession = length(sessions);
@@ -40,6 +46,10 @@ for iSession = 1:nSession
     if plots.hand2D_centerout, plotHandTraj2D_centerout(data); end
     if plots.hand2D_perCond,   plotHandTraj2D_perCond(data); end
     if plots.hand2D_perTrial,  plotHandTraj2D_perTrial(data); end
+    if plots.hand2Dseg_perTrial
+        data = getHandSegments(data, 'MinProminence', segMinProminence);
+        plotHandSeg2D_perTrial(data);
+    end
     if plots.eyeHeatmap,       plotEyeHeatmap(data); end
 end
 
@@ -266,4 +276,72 @@ function plotHandTraj2D_perTrial(data)
         disp(['Saved trials #' num2str(((iPlot-1)*nTrialPerPlot + 1)) '-' num2str((iPlot*nTrialPerPlot))])
     end
     
+end
+
+function plotHandSeg2D_perTrial(data)
+% Hand path of every trial (8 x 8 trials per page), cut into segments at
+% the hand speed minima (data.handSeg, see getHandSegments). Segment k has
+% the k-th color of a gradient (parula) shared by all the trials of the
+% session, from the first segment (dark blue) to the largest number of
+% segments in the session (yellow); black dots mark the hand turns.
+
+    nSegMax = max(data.handSeg.nSeg);
+    if isempty(nSegMax) || isnan(nSegMax)
+        warning('No hand segments to plot.')
+        return
+    end
+    cmap = parula(max(nSegMax, 2));
+    nTrialPerPlot = 8^2;
+    for iPlot = 1:ceil(data.nTrial/nTrialPerPlot)
+        fig_fullscreen;
+        for iTrial = ((iPlot-1)*nTrialPerPlot + 1) : iPlot*nTrialPerPlot
+            if iTrial > data.nTrial
+                break
+            end
+            ax = subplot(sqrt(nTrialPerPlot), sqrt(nTrialPerPlot), mod(iTrial-1, nTrialPerPlot)+1);
+            bounds = data.handSeg.bounds{iTrial};
+            for iSeg = 1:length(bounds)-1
+                ind1 = findIndex(bounds(iSeg), data.behav_t);
+                ind2 = findIndex(bounds(iSeg+1), data.behav_t);
+                plot(data.hand_x(iTrial, ind1:ind2)-data.target_x(1), ...
+                    data.hand_y(iTrial, ind1:ind2)-data.target_y(1), ...
+                    'color', cmap(iSeg, :), 'linewidth', 1.5)
+                hold on
+            end
+            for tTurn = data.handSeg.turn_t{iTrial}
+                ind = findIndex(tTurn, data.behav_t);
+                plot(data.hand_x(iTrial, ind)-data.target_x(1), data.hand_y(iTrial, ind)-data.target_y(1), ...
+                    'k.', 'markersize', 8)
+                hold on
+            end
+            plotTarget(data, 'centered');
+            hold off
+            axis([min(data.target_x-data.target_x(1))-2*data.target_rlogic(1) ...
+                max(data.target_x-data.target_x(1))+2*data.target_rlogic(1) ...
+                min(data.target_y-data.target_y(1))-2*data.target_rlogic(1) ...
+                max(data.target_y-data.target_y(1))+2*data.target_rlogic(1)])
+            axis('equal');
+            set(gca,'XTick',[]);
+            set(gca,'YTick',[]);
+            title(sprintf('Trial %d - %d seg.', iTrial, length(bounds)-1));
+        end
+        subtitle(sprintf('%s - color = segment number (1 to %d), cut at hand speed minima', data.fname, nSegMax));
+        fixTicks
+        tightfig;
+
+        % color scale of the segment numbers, on the right of the page
+        colormap(ax, cmap);
+        caxis(ax, [0.5 size(cmap, 1)+0.5]);
+        axPos = get(ax, 'Position');
+        cb = colorbar(ax);
+        set(cb, 'Position', [0.965 0.3 0.01 0.4]);
+        set(ax, 'Position', axPos); % the colorbar must not shrink the last panel
+        set(cb, 'Ticks', unique(round(linspace(1, size(cmap, 1), min(size(cmap, 1), 8)))));
+        ylabel(cb, 'Segment #');
+
+        % save the plots as one single pdf file
+        saveFigure(gcf, data, 'hand2Dseg_perTrial', iPlot>1)
+        disp(['Saved trials #' num2str(((iPlot-1)*nTrialPerPlot + 1)) '-' num2str((iPlot*nTrialPerPlot))])
+    end
+
 end

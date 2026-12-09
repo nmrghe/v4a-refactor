@@ -64,7 +64,7 @@ Every script starts with a header describing what it does and the figures it pro
 
 | Script | What it does |
 |--------|--------------|
-| `plot_behavior` | hand speed/acceleration per trial, RT distributions, hand paths, eye heatmap |
+| `plot_behavior` | hand speed/acceleration per trial, RT distributions, hand paths (per condition, per trial, and per trial cut into segments at the hand speed minima with `getHandSegments`), eye heatmap |
 | `plot_psth_raster` | single-unit PSTHs + rasters and GPFA factors per condition, aligned to target or movement onset |
 | `plot_dimensionality` | participation ratio and variance explained over time |
 | `analysis_handVSneural_dir` | lag between neural (decoded) and hand direction; optional DTW and decoded hand path |
