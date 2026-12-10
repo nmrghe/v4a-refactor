@@ -38,6 +38,28 @@
 % give rho ~ 0 for straightness and rotation, built as copies of the next
 % submovement give rho ~ 0.85-0.95 at shift +1 only; corners rho ~ 1 in both.)
 
+%
+% PART 2 (plots.turnHandDir) - does the direction decoded at a neural turn
+% predict the hand movement that follows? See getNeuralTurnHandDir: the hand
+% path is cut at the neural turns (movement period); segment k goes from
+% neural turn k to neural turn k+1. The direction decoded at turn k
+% (data.neural_dir) is compared with two directions of hand segment k:
+% - INITIAL    : direction of the hand displacement over the first initWin s
+% - START-END  : direction of the straight line from the hand position at
+%                neural turn k to the hand position at neural turn k+1
+% For each model: circular correlation (Fisher & Lee) between the decoded and
+% the hand directions, with a null from randomly re-pairing them (nPerm
+% times), and the mean absolute angular error. The two models are compared
+% on the same segments: difference of correlations with a bootstrap 95% CI
+% over segments, and Wilcoxon signed-rank test on the absolute errors. The
+% correlations are also shown as a function of a delay of the hand segment
+% relative to the neural turns (handLags).
+% Figure: figs/<session>/neural/turns/neuralTurnHandDir.pdf (if savefig);
+% a table of all sessions is printed at the end.
+% (Checked on synthetic data: decoded directions generated as the initial
+% direction of curved submovements favor the INITIAL model, generated as the
+% start-to-end direction favor the START-END model.)
+
 ccc;
 cfg = v4a_config();
 
@@ -48,26 +70,60 @@ syncWin = 0.06;          % s, max |neural turn - hand turn| of an anchor
 shifts = -1:2;           % hand segment index - neural segment index (+1 = next submovement)
 minSegBins = 5;          % shortest segment (neural bins, 20 ms each)
 nPerm = 1000;            % random re-pairings for the null
+plots.segmentGeometry = true; % part 1: shape of neural vs hand segments between synchronized turns
+plots.turnHandDir = true;     % part 2: direction decoded at neural turns vs hand directions
+handLag = 0;             % s, (part 2) delay of the hand segment relative to the neural turns
+handLags = 0:0.02:0.3;   % s, (part 2) delays shown in the correlation-vs-delay panel
+initWin = 0.1;           % s, (part 2) window of the initial hand direction
+minDist = 0.2;           % cm, (part 2) smallest hand displacement for a direction
+nBoot = 1000;            % (part 2) bootstrap resamples of the segments
 rng('default');
 
 %% Run every session
 stats = table();
+statsDir = table();
 for iSession = 1:length(sessions)
     session = sessions{iSession};
     data = loadSession(session, 'gpfa');
     data = initFigureOutput(data, session, 'neural/turns', savefig);
 
-    data = getSegmentGeometry(data, 'SyncWin', syncWin, 'Shifts', shifts, 'MinSegBins', minSegBins);
-    s = segmentStats(data.segGeom, nPerm);
-    plotSegmentGeometry(data, s)
+    if plots.segmentGeometry
+        data = getSegmentGeometry(data, 'SyncWin', syncWin, 'Shifts', shifts, 'MinSegBins', minSegBins);
+        s = segmentStats(data.segGeom, nPerm);
+        plotSegmentGeometry(data, s)
+        row = s.summary;
+        row.session = string(session);
+        stats = [stats; struct2table(row)];
+    end
 
-    row = s.summary;
-    row.session = string(session);
-    stats = [stats; struct2table(row)];
+    if plots.turnHandDir
+        % correlations as a function of the hand delay
+        lagCurve = nan(length(handLags), 2); % [initial, start-end]
+        for iLag = 1:length(handLags)
+            d = getNeuralTurnHandDir(data, 'HandLag', handLags(iLag), 'InitWin', initWin, 'MinDist', minDist);
+            ok = ~isnan(d.turnHandDir.initDir) & ~isnan(d.turnHandDir.chordDir);
+            lagCurve(iLag, 1) = circCorrDeg(d.turnHandDir.neuralDir(ok), d.turnHandDir.initDir(ok));
+            lagCurve(iLag, 2) = circCorrDeg(d.turnHandDir.neuralDir(ok), d.turnHandDir.chordDir(ok));
+        end
+        data = getNeuralTurnHandDir(data, 'HandLag', handLag, 'InitWin', initWin, 'MinDist', minDist);
+        sd = turnHandDirStats(data.turnHandDir, nPerm, nBoot);
+        sd.lags = handLags;
+        sd.lagCurve = lagCurve;
+        plotTurnHandDir(data, sd)
+        row = sd.summary;
+        row.session = string(session);
+        statsDir = [statsDir; struct2table(row)];
+    end
 end
 
-stats = movevars(stats, 'session', 'Before', 1);
-disp(stats)
+if plots.segmentGeometry
+    disp('Part 1: segment geometry')
+    disp(movevars(stats, 'session', 'Before', 1))
+end
+if plots.turnHandDir
+    disp('Part 2: direction decoded at neural turns vs hand directions')
+    disp(movevars(statsDir, 'session', 'Before', 1))
+end
 disp('Done.')
 
 %% Local functions
@@ -258,4 +314,174 @@ function plotSegmentGeometry(data, s)
     subtitle('Neural trajectory between synchronized turns: self-similar to the next submovement, or straight (discrete)?');
     annotation('textbox', [0,0,1,1], 'string', data.fname, 'LineStyle', 'none');
     saveFigure(gcf, data, 'segmentGeometry')
+end
+
+% ---------------------------------------------------------------- part 2
+
+function s = turnHandDirStats(th, nPerm, nBoot)
+% Circular correlation and absolute error of the two models (initial and
+% start-to-end hand direction), on the segments where both are defined
+    ok = ~isnan(th.initDir) & ~isnan(th.chordDir) & ~isnan(th.neuralDir);
+    s.ok = ok;
+    neural = th.neuralDir(ok);
+    hand = {th.initDir(ok), th.chordDir(ok)};
+    names = {'init', 'chord'};
+    n = sum(ok);
+    s.n = n;
+    for iM = 1:2
+        s.rho.(names{iM}) = circCorrDeg(neural, hand{iM});
+        null = nan(nPerm, 1);
+        for iPerm = 1:nPerm
+            null(iPerm) = circCorrDeg(neural, hand{iM}(randperm(n)));
+        end
+        s.p.(names{iM}) = (1 + sum(null >= s.rho.(names{iM})))/(nPerm + 1);
+        s.err.(names{iM}) = angDiff(neural, hand{iM});
+    end
+
+    % model comparison on the same segments
+    boot = nan(nBoot, 1);
+    for iBoot = 1:nBoot
+        k = randi(n, n, 1);
+        boot(iBoot) = circCorrDeg(neural(k), hand{2}(k)) - circCorrDeg(neural(k), hand{1}(k));
+    end
+    s.dRho = s.rho.chord - s.rho.init;
+    s.dRho_CI = prctile(boot, [2.5 97.5]);
+    s.p_err = signrank(s.err.chord, s.err.init);
+
+    sm.nSegment = length(th.trial);
+    sm.nUsed = n;
+    sm.rho_init = s.rho.init;
+    sm.p_init = s.p.init;
+    sm.rho_chord = s.rho.chord;
+    sm.p_chord = s.p.chord;
+    sm.dRho_chordMinusInit = s.dRho;
+    sm.dRho_CI = s.dRho_CI;
+    sm.meanErr_init = mean(s.err.init);
+    sm.meanErr_chord = mean(s.err.chord);
+    sm.p_err = s.p_err;
+    s.summary = sm;
+end
+
+function rho = circCorrDeg(a, b)
+% Circular correlation of Fisher & Lee (1983) between two sets of
+% directions a and b (deg): 1 if b = a + constant, -1 if b = -a + constant
+% (mirror), 0 if unrelated. Unlike circ_corrcc (CircStat), it does not
+% depend on the mean directions, which are undefined when the directions
+% cover the whole circle (as here).
+% rho = 4(AB - CD) / sqrt((n^2 - E^2 - F^2)(n^2 - G^2 - H^2)), with
+% A = sum(cos a cos b), B = sum(sin a sin b), C = sum(cos a sin b),
+% D = sum(sin a cos b), E, F = sum(cos 2a), sum(sin 2a), G, H = same for b.
+    a = a(:); b = b(:);
+    n = length(a);
+    A = sum(cosd(a).*cosd(b)); B = sum(sind(a).*sind(b));
+    C = sum(cosd(a).*sind(b)); D = sum(sind(a).*cosd(b));
+    denom = sqrt((n^2 - sum(cosd(2*a))^2 - sum(sind(2*a))^2)*(n^2 - sum(cosd(2*b))^2 - sum(sind(2*b))^2));
+    rho = 4*(A*B - C*D)/denom;
+end
+
+function d = angDiff(a, b)
+% Absolute angular difference (deg, 0-180)
+    d = abs(mod(a - b + 180, 360) - 180);
+end
+
+function plotTurnHandDir(data, s)
+% Example trial, decoded vs hand directions for both models, errors,
+% correlation vs hand delay, model comparison
+    th = data.turnHandDir;
+    fig_fullscreen;
+    cInit = [0.85 0.33 0.1];
+    cChord = [0 0.45 0.74];
+
+    % 1) Example trial: the one with the most segments
+    subplot(2, 3, 1)
+    [~, iTrial] = max(accumarray(th.trial, 1, [data.nTrial 1]));
+    k = find(th.trial == iTrial);
+    x0 = data.target_x(1); y0 = data.target_y(1);
+    ind = findIndex(th.t1(k(1)) + th.params.HandLag, data.behav_t):findIndex(th.t2(k(end)) + th.params.HandLag, data.behav_t);
+    plot(data.hand_x(iTrial, ind) - x0, data.hand_y(iTrial, ind) - y0, '-', 'Color', [0.7 0.7 0.7], 'LineWidth', 1.5)
+    hold on
+    L = 1; % cm, arrow length
+    for j = k'
+        i1 = findIndex(th.t1(j) + th.params.HandLag, data.behav_t);
+        i2 = findIndex(th.t2(j) + th.params.HandLag, data.behav_t);
+        p1 = [data.hand_x(iTrial, i1) - x0, data.hand_y(iTrial, i1) - y0];
+        p2 = [data.hand_x(iTrial, i2) - x0, data.hand_y(iTrial, i2) - y0];
+        plot([p1(1) p2(1)], [p1(2) p2(2)], '--', 'Color', cChord, 'LineWidth', 1)
+        color = data.cmap2(th.neuralDir(j)+1, :);
+        quiver(p1(1), p1(2), L*cosd(th.neuralDir(j)), L*sind(th.neuralDir(j)), 0, 'Color', color, 'LineWidth', 2, 'MaxHeadSize', 0.8)
+        plot(p1(1), p1(2), 'k.', 'MarkerSize', 12)
+    end
+    plotTarget(data, 'centered');
+    axis equal
+    xlabel('Hand x (cm)'); ylabel('Hand y (cm)')
+    title({sprintf('Trial %d: hand cut at neural turns (dots)', iTrial), ...
+        'arrows: decoded direction; dashed: start-end line'})
+    fixTicks
+
+    % 2-3) Decoded vs hand directions
+    names = {'init', 'chord'};
+    labels = {'Initial hand direction (deg)', 'Start-to-end hand direction (deg)'};
+    colors = [cInit; cChord];
+    for iM = 1:2
+        subplot(2, 3, 1 + iM)
+        hand = th.([names{iM} 'Dir'])(s.ok);
+        neural = th.neuralDir(s.ok);
+        neural = hand + wrapDiff(neural - hand); % unwrap around the diagonal
+        scatter(hand, neural, 12, colors(iM, :), 'filled', 'MarkerFaceAlpha', 0.4)
+        hold on
+        plot([0 360], [0 360], 'k--')
+        axis([0 360 -180 540]); xticks(0:90:360); yticks(-180:90:540)
+        axis square
+        xlabel(labels{iM})
+        ylabel('Decoded direction at the neural turn (deg)')
+        title({sprintf('circ. corr = %.2f, p = %.3g (n = %d)', s.rho.(names{iM}), s.p.(names{iM}), s.n), ...
+            sprintf('mean |error| = %.1f deg', mean(s.err.(names{iM})))})
+        fixTicks
+    end
+
+    % 4) Signed errors
+    subplot(2, 3, 4)
+    edges = -180:15:180;
+    histogram(wrapDiff(th.neuralDir(s.ok) - th.initDir(s.ok)), edges, 'FaceColor', cInit, 'FaceAlpha', 0.5)
+    hold on
+    histogram(wrapDiff(th.neuralDir(s.ok) - th.chordDir(s.ok)), edges, 'FaceColor', cChord, 'FaceAlpha', 0.5)
+    xticks(-180:90:180)
+    xlabel('Decoded - hand direction (deg)')
+    ylabel('Segments')
+    legend('initial', 'start-to-end', 'Location', 'best')
+    title(sprintf('|error|: initial vs start-end, signed-rank p = %.3g', s.p_err))
+    fixTicks
+
+    % 5) Correlation vs delay of the hand segment
+    subplot(2, 3, 5)
+    plot(1000*s.lags, s.lagCurve(:, 1), 'o-', 'Color', cInit, 'MarkerFaceColor', cInit, 'LineWidth', 1.5)
+    hold on
+    plot(1000*s.lags, s.lagCurve(:, 2), 'o-', 'Color', cChord, 'MarkerFaceColor', cChord, 'LineWidth', 1.5)
+    xline(1000*th.params.HandLag, 'k:');
+    xlabel('Delay of the hand segment after the neural turns (ms)')
+    ylabel('Circular correlation')
+    legend('initial', 'start-to-end', 'Location', 'best')
+    title('Correlation vs hand delay')
+    fixTicks
+
+    % 6) Model comparison
+    subplot(2, 3, 6)
+    bar(1, s.rho.init, 'FaceColor', cInit)
+    hold on
+    bar(2, s.rho.chord, 'FaceColor', cChord)
+    xticks([1 2]); xticklabels({'initial', 'start-to-end'})
+    xlim([0.4 2.6])
+    ylabel('Circular correlation')
+    title({sprintf('start-end - initial = %.2f', s.dRho), sprintf('95%% CI [%.2f %.2f] (bootstrap)', s.dRho_CI)})
+    fixTicks
+
+    subtitle(sprintf('Direction decoded at neural turns vs hand segment until the next neural turn (hand delay %d ms)', ...
+        round(1000*th.params.HandLag)));
+    annotation('textbox', [0,0,1,1], 'string', data.fname, 'LineStyle', 'none');
+    saveFigure(gcf, data, 'neuralTurnHandDir')
+end
+
+function d = wrapDiff(d)
+% Wrap angle differences (deg) to [-180, 180)
+    d = mod(d + 180, 360) - 180;
 end
