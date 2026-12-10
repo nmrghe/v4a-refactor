@@ -152,8 +152,10 @@ disp('Done.')
 function ses = sessionInfo(data, bottomPanels, nClust2keep)
 % Quantities that are constant within the session
     % manifold center and radius (decoded-direction inset)
+    % (polyshape warns when it simplifies the manifold outline: silenced here only)
+    warnState = warning('off', 'MATLAB:polyshape:repairedBySimplify');
     poly_manifold = polyshape(data.manifold);
-    warning('off', 'last');
+    warning(warnState);
     ses.centroid_manifold = mean(poly_manifold.Vertices);
     [~, ses.radius_manifold] = dsearchn(data.manifold, ses.centroid_manifold);
     ses.nClust2keep = nClust2keep;
