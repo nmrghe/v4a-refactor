@@ -5,7 +5,8 @@
 % - top left  : hand (and optionally eye) position, with the targets that
 %               are on, the hand path since the last target and hand turns.
 %               With opt.show_turn_arrows, arrows are pinned on the hand
-%               path (they stay until the end of the trial), pointing in
+%               path (shown as long as their part of the path is shown,
+%               i.e. until the next target offset), pointing in
 %               the direction decoded from the neural state (data.neural_dir)
 %               and colored like the manifold (data.cmap2):
 %               opt.arrow_anchor = 'neural' -> one arrow at every neural
@@ -34,6 +35,9 @@
 % - bottom    : bottomPanels = 'raster' -> hand vs decoded direction over
 %               time, and raster of the most modulated units around t
 %               bottomPanels = 'pc34'   -> projections on PC3 and PC4
+% At the end of every trial, nFlashFrames frames show the whole trial path
+% (hand and neural, from the central target offset) with all its turns
+% and arrows.
 % Trials are grouped in blocks of nTrialPerBlock trials, one video per block,
 % saved in figs/<session>/neural/ (if savefig); '_turnArrows' and
 % '_turnCompass' are added to the name of the videos with the turn arrows /
@@ -56,6 +60,7 @@ vid_extension = 'MPEG-4';    % or 'Motion JPEG AVI'
 nTrialPerBlock = 5;          % trials per video
 blocksToRender = 1;          % e.g. 1:nBlock for all trials
 nFramePerSec = 10;           % 10 frames/s of 20-ms bins = slowed x5
+nFlashFrames = 10;           % frames added at the end of each trial showing the whole trial path with all its arrows (10 = 1 s at 10 frames/s; 0 = none)
 nClust2keep = 50;            % # units shown in the raster
 renderer = 'opengl';         % 'opengl' (fast) or 'painters' (the previous setting, slow)
 
@@ -117,8 +122,11 @@ for iSession = 1:length(sessions)
             disp(['Processing ' session ' : trial #' num2str(iTrial)])
             tr = trialInfo(data, opt, ses, iTrial);
             [f, g] = initTrialFigure(data, opt, ses, tr, bottomPanels, nFramePerSec, visible, renderer);
-            for tt = tr.tt_all
-                fr = frameInfo(data, tr, tt);
+            nFrame = length(tr.tt_all);
+            for iFrame = 1:nFrame + nFlashFrames
+                % last nFlashFrames frames: the last time point, with the whole trial path
+                isFlash = iFrame > nFrame;
+                fr = frameInfo(data, tr, tr.tt_all(min(iFrame, nFrame)), isFlash);
                 updateFrame(data, opt, ses, tr, fr, g)
                 drawnow
                 if ~isempty(writerObj)
@@ -247,19 +255,31 @@ function tr = trialInfo(data, opt, ses, iTrial)
     end
 end
 
-function fr = frameInfo(data, tr, tt)
-% Indices of the current time tt and of the previous target offset
+function fr = frameInfo(data, tr, tt, isFlash)
+% Indices of the current time tt, and start of the paths shown at tt
+% (fr.t_pathStart): the offset of the previous target, or with isFlash the
+% offset of the central target (whole trial path). Hand / neural paths,
+% turns and arrows are shown from fr.t_pathStart to tt (fr.hasPath false:
+% no path, before the central target offset).
     fr.tt = tt;
+    fr.isFlash = isFlash;
     fr.ind_behav_t = findIndex(tt, data.behav_t);
     fr.ind_neural_t = findIndex(tt, data.neural_t);
     fr.iTarg = find(tt < tr.targ_times, 1); % current target
     if isempty(fr.iTarg)
         fr.iTarg = data.nMove+1;
     end
-    if fr.iTarg > 1
-        t_prev_targ = tr.targ_times(fr.iTarg-1);
-        fr.ind_behav_t_prev_targ = findIndex(t_prev_targ, data.behav_t);
-        fr.ind_neural_t_prev_targ = findIndex(t_prev_targ, data.neural_t);
+    fr.hasPath = fr.iTarg > 1 || isFlash;
+    if isFlash
+        fr.t_pathStart = tr.targ_times(1);
+    elseif fr.iTarg > 1
+        fr.t_pathStart = tr.targ_times(fr.iTarg-1);
+    else
+        fr.t_pathStart = nan;
+    end
+    if fr.hasPath
+        fr.ind_behav_t_prev_targ = findIndex(fr.t_pathStart, data.behav_t);
+        fr.ind_neural_t_prev_targ = findIndex(fr.t_pathStart, data.neural_t);
     end
 end
 
@@ -506,11 +526,11 @@ function updateBehaviorPanel(data, opt, tr, fr, g)
 
     % hand path since the last target (every 20 ms) and hand turns
     [px, py, kx, ky] = deal(nan);
-    if iTarg > 1 && fr.ind_behav_t >= fr.ind_behav_t_prev_targ
+    if fr.hasPath && fr.ind_behav_t >= fr.ind_behav_t_prev_targ
         ind = fr.ind_behav_t_prev_targ:20:fr.ind_behav_t;
         px = tr.hx(ind); py = tr.hy(ind);
         if opt.show_hand_turns
-            k = tt >= tr.handTurn_t & tr.handTurn_t >= tr.targ_times(iTarg-1);
+            k = tt >= tr.handTurn_t & tr.handTurn_t >= fr.t_pathStart;
             if any(k)
                 kx = tr.handTurn_xy(k, 1); ky = tr.handTurn_xy(k, 2);
             end
@@ -534,9 +554,9 @@ function updateBehaviorPanel(data, opt, tr, fr, g)
         set(g.targFill(iTarg_), 'Visible', onOff(ismember(iTarg_, list_targon)))
     end
 
-    % arrows that already appeared
+    % arrows on the visible part of the hand path (from fr.t_pathStart to tt)
     for k = 1:length(tr.arrows.t)
-        isOn = onOff(tr.arrows.t(k) <= tt);
+        isOn = onOff(fr.hasPath && tr.arrows.t(k) >= fr.t_pathStart && tr.arrows.t(k) <= tt);
         set(g.arrowDot(k), 'Visible', isOn)
         if ~isnan(tr.arrows.dir(k))
             set(g.arrow(k), 'Visible', isOn)
@@ -551,11 +571,11 @@ function updateNeuralPanel(data, opt, tr, fr, g)
     set(g.neuralState, 'XData', tr.state(fr.ind_neural_t, 1), 'YData', tr.state(fr.ind_neural_t, 2))
 
     [px, py, kx, ky] = deal(nan);
-    if iTarg > 1 && fr.ind_neural_t > fr.ind_neural_t_prev_targ
+    if fr.hasPath && fr.ind_neural_t > fr.ind_neural_t_prev_targ
         ind = (fr.ind_neural_t_prev_targ+1):fr.ind_neural_t;
         px = tr.state(ind, 1); py = tr.state(ind, 2);
         if opt.show_neural_turns
-            k = tt >= tr.neuralTurn_t & tr.neuralTurn_t >= tr.targ_times(iTarg-1);
+            k = tt >= tr.neuralTurn_t & tr.neuralTurn_t >= fr.t_pathStart;
             if any(k)
                 kx = tr.neuralTurn_xy(k, 1); ky = tr.neuralTurn_xy(k, 2);
             end
