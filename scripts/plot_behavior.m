@@ -23,15 +23,15 @@ cfg = v4a_config();
 
 %% Parameters
 sessions = cfg.sessions; % default list, see utils/v4a_config.m
-savefig = 0;
+savefig = 1;
 
-plots.handVelAccel = true;      showFig_handVelAccel = 'off';
-plots.RTdistrib = true;         showFig_RTdistrib = 'on';
+plots.handVelAccel = false;      showFig_handVelAccel = 'off';
+plots.RTdistrib = false;         showFig_RTdistrib = 'off';
 plots.eyeHeatmap = false;
 plots.hand2D_centerout = false;
 plots.hand2D_perCond = false;
 plots.hand2D_perTrial = false;
-plots.hand2Dseg_perTrial = false; segMinProminence = 0; % cm/s, smallest speed dip that cuts a segment (0 = all minima, as hand_turnId_singleTrial)
+plots.hand2Dseg_perTrial = true; segMinProminence = 0; % cm/s, smallest speed dip that cuts a segment (0 = all minima, as hand_turnId_singleTrial)
 
 %% Plot every session
 nSession = length(sessions);
