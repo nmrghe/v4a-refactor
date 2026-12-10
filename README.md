@@ -84,7 +84,7 @@ Every script starts with a header describing what it does and the figures it pro
 | `analysis_GLM_handVSneural` | (work in progress) GLM between hand direction and factors at different lags |
 | `analysis_handVSneural_instantdir` | (to do) |
 | `analysis_recording_sessions` | calendar of the recording sessions of a monkey |
-| `video_neuralTraj_singleTrial` | single-trial video; bottom panels = hand vs decoded direction + raster, or PC3/PC4 |
+| `video_neuralTraj_singleTrial` | single-trial video; options: arrows pinned at hand turns and an inset compass on the hand panel, both pointing in the direction decoded at neural turns; bottom panels = hand vs decoded direction + raster, or PC3/PC4 |
 | `video_neuralTraj_trialAvg` | condition-averaged video, in the prep subspace or in local PCs |
 | `load_session`, `test_saccade_detection`, `save_data_Julio` | utilities / quick checks |
 | `template_analysis` | starting point for a new analysis |

@@ -11,7 +11,15 @@
 %               getHandTurnDecodedDir) and colored like the manifold. One
 %               arrow per dip of the hand speed between two movements (speed
 %               peaks above opt.arrow_minSpeed), so that tracking jitter at
-%               rest does not produce arrows
+%               rest does not produce arrows.
+%               With opt.show_turn_compass, an inset compass (top right
+%               corner of the panel, opt.compass_corner) points in the direction decoded from
+%               the neural state (data.neural_dir) at the last neural turn
+%               (data.neural_turnId_singleTrial); it is refreshed at every
+%               neural turn and holds its direction in between. The compass
+%               ring has the colors of the manifold (data.cmap2), placed at
+%               the hand-space direction each color encodes (0 deg = +x,
+%               90 deg = +y), so the needle points in the physical direction
 % - top right : neural state in the prep subspace, its path since the last
 %               target, neural turns, and the IC manifold (colored by angle);
 %               inset: decoded direction (arrow length = distance to the
@@ -20,8 +28,9 @@
 %               time, and raster of the most modulated units around t
 %               bottomPanels = 'pc34'   -> projections on PC3 and PC4
 % Trials are grouped in blocks of nTrialPerBlock trials, one video per block,
-% saved in figs/<session>/neural/ (if savefig); '_turnArrows' is added to
-% the name of the videos with the turn arrows.
+% saved in figs/<session>/neural/ (if savefig); '_turnArrows' and
+% '_turnCompass' are added to the name of the videos with the turn arrows /
+% the compass.
 
 ccc;
 cfg = v4a_config();
@@ -48,6 +57,8 @@ opt.show_turn_arrows = 1;    % arrow at every hand turn, pointing to the decoded
 opt.arrow_maxLag = 0.2;      % s, max lag between the hand turn and the neural turn used
 opt.arrow_minSpeed = 5;      % cm/s, one arrow per dip of hand speed between movements (0 = all hand turns)
 opt.arrow_length = 1;        % cm
+opt.show_turn_compass = 1;   % inset compass on the hand panel: direction decoded at the last neural turn
+opt.compass_corner = 'NE';   % corner of the hand panel for the compass: 'NE', 'NW', 'SE' or 'SW'
 visible = 'off';             % show every frame while rendering
 
 %% Render every session
@@ -81,7 +92,7 @@ for iSession = 1:length(sessions)
                 f = figure;
                 f.Visible = visible;
 
-                subplot(2, 2, 1);
+                axBehav = subplot(2, 2, 1);
                 plotBehaviorPanel(data, opt, tr, fr)
                 subplot(2, 2, 2);
                 plotNeuralPanel(data, opt, tr, fr)
@@ -96,6 +107,9 @@ for iSession = 1:length(sessions)
                     case 'pc34'
                         plotPCPanel(data, tr, fr, 3)
                         plotPCPanel(data, tr, fr, 4)
+                end
+                if opt.show_turn_compass % after all the subplots, so that none of them deletes the inset
+                    plotTurnCompass(data, opt, tr, fr, axBehav)
                 end
 
                 set(gcf, 'color', 'w');
@@ -113,6 +127,9 @@ for iSession = 1:length(sessions)
             end
             if opt.show_turn_arrows
                 name = [name '_turnArrows'];
+            end
+            if opt.show_turn_compass
+                name = [name '_turnCompass'];
             end
             writerObj = VideoWriter([data.savepath 'video_neuralTraj_prepSubspace_' name '_trial_' ...
                 num2str(trials(1)) 'to' num2str(trials(end))], vid_extension);
@@ -271,6 +288,45 @@ function plotTurnArrows(data, opt, tr, fr)
         end
         hold on
     end
+end
+
+function plotTurnCompass(data, opt, tr, fr, axBehav)
+% Inset compass in a corner of the hand panel (axBehav, opt.compass_corner). The
+% needle points in the direction decoded at the last neural turn shown so
+% far (from the first frame of the trial to the current time tt):
+% data.neural_dir at that turn, in deg, which is the hand-space reach angle
+% encoded by the closest manifold point. It is refreshed at every neural
+% turn. The ring shows the manifold colors data.cmap2 at the hand-space
+% angle they encode (color of angle a = data.cmap2(a+1, :), drawn at angle
+% a), so color and needle direction both match the hand panel. No needle
+% before the first neural turn.
+    t = data.neural_t(:)';
+    ind_turns = find(data.neural_turnId_singleTrial(tr.iTrial, :) & t >= tr.tt_all(1) & t <= fr.tt);
+
+    pos = get(axBehav, 'Position');
+    w = 0.22*pos(3); h = 0.26*pos(4);
+    x = pos(1) + any(opt.compass_corner == 'E')*(pos(3) - w);
+    y = pos(2) + any(opt.compass_corner == 'N')*(pos(4) - h);
+    axes('Position', [x, y, w, h]);
+    angles = 0:359;
+    scatter(cosd(angles), sind(angles), 6, data.cmap2, 'filled')
+    hold on
+    plot(0, 0, 'k.', 'MarkerSize', 8)
+    if ~isempty(ind_turns)
+        ind_last = ind_turns(end);
+        dir = data.neural_dir(ind_last, tr.iTrial); % deg, 0-359
+        color = data.cmap2(dir+1, :);
+        quiver(0, 0, 0.85*cosd(dir), 0.85*sind(dir), 0, 'Color', color, 'LineWidth', 3, 'MaxHeadSize', 0.6)
+        if ind_last == fr.ind_neural_t % frame of the update: highlight the ring
+            plot(1.15*cosd(angles), 1.15*sind(angles), 'k-', 'LineWidth', 1.5)
+        end
+        title(sprintf('%d deg at neural turn', round(dir)), 'FontSize', 7, 'FontWeight', 'normal')
+    else
+        title('no neural turn yet', 'FontSize', 7, 'FontWeight', 'normal')
+    end
+    axis equal
+    axis([-1.25 1.25 -1.25 1.25])
+    axis off
 end
 
 function plotNeuralPanel(data, opt, tr, fr)
