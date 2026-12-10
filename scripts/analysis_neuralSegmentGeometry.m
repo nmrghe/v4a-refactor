@@ -60,6 +60,29 @@
 % direction of curved submovements favor the INITIAL model, generated as the
 % start-to-end direction favor the START-END model.)
 
+%
+% PART 3 (plots.turnHandDirGeom) - does the direction decoded at a neural turn
+% point PERPENDICULAR to the hand path, or toward the CENTER OF CURVATURE
+% of the hand segment? Same segments as part 2, restricted to curved ones
+% (straightness <= maxStraightness). Predicted directions of segment k:
+% - INITIAL (tangent) and START-END : as in part 2
+% - PERPENDICULAR : initial direction +/- 90 deg, either side (the error is
+%                   the distance to the closer of the two)
+% - CENTER        : from the hand position at the start of the segment to the
+%                   center of the circle fitted to the hand segment (on the
+%                   inner side of the curve: one of the two perpendiculars)
+% Rotation-invariant correlations cannot separate these models (the
+% initial and perpendicular directions differ by a constant 90 deg), so the
+% models are compared by their angular errors, relative to chance: mean
+% error / mean error when the decoded directions are randomly re-paired
+% with the segments (nPerm times; chance is ~90 deg for a single direction,
+% ~45 deg for PERPENDICULAR, which has two). Paired comparison of the
+% relative errors per segment (Wilcoxon signed-rank). Main panel: decoded -
+% initial direction, mirrored so that the inner side of the curve is +90:
+% TANGENT -> 0, CENTER -> +90, PERPENDICULAR -> +90 and -90, START-END ->
+% between 0 and +90.
+% Figure: figs/<session>/neural/turns/neuralTurnHandDirGeom.pdf (if savefig)
+
 ccc;
 cfg = v4a_config();
 
@@ -72,6 +95,8 @@ minSegBins = 5;          % shortest segment (neural bins, 20 ms each)
 nPerm = 1000;            % random re-pairings for the null
 plots.segmentGeometry = true; % part 1: shape of neural vs hand segments between synchronized turns
 plots.turnHandDir = true;     % part 2: direction decoded at neural turns vs hand directions
+plots.turnHandDirGeom = true; % part 3: perpendicular to the hand path or toward the center of curvature?
+maxStraightness = 0.98;  % (part 3) curved segments only: chord / path length <= this
 handLag = 0;             % s, (part 2) delay of the hand segment relative to the neural turns
 handLags = 0:0.02:0.3;   % s, (part 2) delays shown in the correlation-vs-delay panel
 initWin = 0.1;           % s, (part 2) window of the initial hand direction
@@ -82,6 +107,7 @@ rng('default');
 %% Run every session
 stats = table();
 statsDir = table();
+statsGeom = table();
 for iSession = 1:length(sessions)
     session = sessions{iSession};
     data = loadSession(session, 'gpfa');
@@ -114,6 +140,15 @@ for iSession = 1:length(sessions)
         row.session = string(session);
         statsDir = [statsDir; struct2table(row)];
     end
+
+    if plots.turnHandDirGeom
+        data = getNeuralTurnHandDir(data, 'HandLag', handLag, 'InitWin', initWin, 'MinDist', minDist);
+        sg = turnHandDirGeomStats(data.turnHandDir, maxStraightness, nPerm);
+        plotTurnHandDirGeom(data, sg)
+        row = sg.summary;
+        row.session = string(session);
+        statsGeom = [statsGeom; struct2table(row)];
+    end
 end
 
 if plots.segmentGeometry
@@ -123,6 +158,10 @@ end
 if plots.turnHandDir
     disp('Part 2: direction decoded at neural turns vs hand directions')
     disp(movevars(statsDir, 'session', 'Before', 1))
+end
+if plots.turnHandDirGeom
+    disp('Part 3: perpendicular vs center of curvature (errors relative to chance)')
+    disp(movevars(statsGeom, 'session', 'Before', 1))
 end
 disp('Done.')
 
@@ -484,4 +523,153 @@ end
 function d = wrapDiff(d)
 % Wrap angle differences (deg) to [-180, 180)
     d = mod(d + 180, 360) - 180;
+end
+
+% ---------------------------------------------------------------- part 3
+
+function s = turnHandDirGeomStats(th, maxStraightness, nPerm)
+% Angular errors of the four models on the same curved segments, relative
+% to chance (decoded directions randomly re-paired with the segments)
+    ok = ~isnan(th.neuralDir) & ~isnan(th.initDir) & ~isnan(th.chordDir) & ~isnan(th.centerDir) ...
+        & th.straightness <= maxStraightness;
+    s.ok = ok;
+    s.maxStraightness = maxStraightness;
+    s.models = {'init', 'chord', 'perp', 'center'};
+    s.labels = {'initial (tangent)', 'start-to-end', 'perpendicular', 'center of curvature'};
+    neural = th.neuralDir(ok);
+    n = sum(ok);
+    s.n = n;
+    s.nCandidates = sum(~isnan(th.neuralDir) & ~isnan(th.initDir));
+    for iM = 1:4
+        s.err.(s.models{iM}) = modelError(neural, th, ok, s.models{iM});
+        null = nan(nPerm, 1);
+        for iPerm = 1:nPerm
+            null(iPerm) = mean(modelError(neural(randperm(n)), th, ok, s.models{iM}));
+        end
+        s.chance.(s.models{iM}) = mean(null);
+        s.relErr.(s.models{iM}) = mean(s.err.(s.models{iM}))/s.chance.(s.models{iM});
+        s.p.(s.models{iM}) = (1 + sum(null <= mean(s.err.(s.models{iM}))))/(nPerm + 1);
+    end
+    % perpendicular vs center, per segment, errors relative to chance
+    s.p_perpVsCenter = signrank(s.err.perp/s.chance.perp, s.err.center/s.chance.center);
+
+    % decoded - initial direction, mirrored so that the inner side of the curve is +90
+    side = sign(wrapDiff(th.centerDir(ok) - th.initDir(ok)));
+    s.dirRelTangent = wrapDiff(neural - th.initDir(ok)).*side;
+    s.chordRelTangent = wrapDiff(th.chordDir(ok) - th.initDir(ok)).*side;
+    s.rho_center = circCorrDeg(neural, th.centerDir(ok));
+
+    sm.nSegment = n;
+    for iM = 1:4
+        sm.(['meanErr_' s.models{iM}]) = mean(s.err.(s.models{iM}));
+        sm.(['relErr_' s.models{iM}]) = s.relErr.(s.models{iM});
+        sm.(['p_' s.models{iM}]) = s.p.(s.models{iM});
+    end
+    sm.p_perpVsCenter = s.p_perpVsCenter;
+    s.summary = sm;
+end
+
+function err = modelError(neural, th, ok, model)
+% Absolute angular error (deg) of the decoded directions for one model
+    switch model
+        case 'init'
+            err = angDiff(neural, th.initDir(ok));
+        case 'chord'
+            err = angDiff(neural, th.chordDir(ok));
+        case 'perp'   % closer of initial +/- 90
+            err = abs(angDiff(neural, th.initDir(ok)) - 90);
+        case 'center'
+            err = angDiff(neural, th.centerDir(ok));
+    end
+end
+
+function plotTurnHandDirGeom(data, s)
+% Example trial, decoded direction relative to the tangent, errors of the
+% four models relative to chance, decoded vs center direction
+    th = data.turnHandDir;
+    fig_fullscreen;
+    colors = [0.85 0.33 0.1; 0 0.45 0.74; 0.49 0.18 0.56; 0.47 0.67 0.19];
+
+    % 1) Example trial: the one with the most curved segments
+    subplot(2, 2, 1)
+    [~, iTrial] = max(accumarray(th.trial(s.ok), 1, [data.nTrial 1]));
+    k = find(th.trial == iTrial);
+    x0 = data.target_x(1); y0 = data.target_y(1);
+    lag = th.params.HandLag;
+    ind = findIndex(th.t1(k(1)) + lag, data.behav_t):findIndex(th.t2(k(end)) + lag, data.behav_t);
+    plot(data.hand_x(iTrial, ind) - x0, data.hand_y(iTrial, ind) - y0, '-', 'Color', [0.7 0.7 0.7], 'LineWidth', 1.5)
+    hold on
+    L = 1; % cm
+    for j = k'
+        i1 = findIndex(th.t1(j) + lag, data.behav_t);
+        p1 = [data.hand_x(iTrial, i1) - x0, data.hand_y(iTrial, i1) - y0];
+        if ~isnan(th.initDir(j)) % perpendicular line, both sides
+            plot(p1(1) + 0.8*L*cosd(th.initDir(j) + [90 -90]), p1(2) + 0.8*L*sind(th.initDir(j) + [90 -90]), ':', ...
+                'Color', colors(3, :), 'LineWidth', 1.5)
+        end
+        if ~isnan(th.centerDir(j)) % toward the center of curvature
+            plot(p1(1) + [0 0.8*L*cosd(th.centerDir(j))], p1(2) + [0 0.8*L*sind(th.centerDir(j))], '-', ...
+                'Color', colors(4, :), 'LineWidth', 1.5)
+        end
+        color = data.cmap2(th.neuralDir(j)+1, :);
+        quiver(p1(1), p1(2), L*cosd(th.neuralDir(j)), L*sind(th.neuralDir(j)), 0, 'Color', color, 'LineWidth', 2, 'MaxHeadSize', 0.8)
+        plot(p1(1), p1(2), 'k.', 'MarkerSize', 12)
+    end
+    plotTarget(data, 'centered');
+    axis equal
+    xlabel('Hand x (cm)'); ylabel('Hand y (cm)')
+    title({sprintf('Trial %d: arrows = decoded direction at neural turns (dots)', iTrial), ...
+        'dotted: perpendicular; green: toward the center of curvature'})
+    fixTicks
+
+    % 2) Decoded direction relative to the tangent, inner side of the curve = +90
+    subplot(2, 2, 2)
+    histogram(s.dirRelTangent, -180:15:180, 'FaceColor', [0.5 0.5 0.5])
+    hold on
+    yl = ylim;
+    plot([0 0], yl, '-', 'Color', colors(1, :), 'LineWidth', 2)
+    plot([90 90], yl, '-', 'Color', colors(4, :), 'LineWidth', 2)
+    plot([-90 -90], yl, ':', 'Color', colors(3, :), 'LineWidth', 2)
+    plot([90 90], yl, ':', 'Color', colors(3, :), 'LineWidth', 2, 'HandleVisibility', 'off')
+    plot(median(s.chordRelTangent)*[1 1], yl, '-', 'Color', colors(2, :), 'LineWidth', 2)
+    ylim(yl)
+    xticks(-180:90:180)
+    xlabel({'Decoded - initial hand direction (deg)', '(+90 = toward the inner side of the curve)'})
+    ylabel('Segments')
+    legend('segments', 'tangent', 'center', 'perpendicular', 'start-end (median)', 'Location', 'eastoutside')
+    title(sprintf('%d curved segments (straightness <= %.2f)', s.n, s.maxStraightness))
+    fixTicks
+
+    % 3) Errors relative to chance
+    subplot(2, 2, 3)
+    for iM = 1:4
+        bar(iM, s.relErr.(s.models{iM}), 0.6, 'FaceColor', colors(iM, :))
+        hold on
+        text(iM, s.relErr.(s.models{iM}) + 0.03, sprintf('%.0f deg\np = %.3g', mean(s.err.(s.models{iM})), s.p.(s.models{iM})), ...
+            'HorizontalAlignment', 'center', 'VerticalAlignment', 'bottom', 'FontSize', 9)
+    end
+    plot([0.4 4.6], [1 1], 'k--')
+    xticks(1:4); xticklabels(s.labels)
+    xlim([0.4 4.6]); ylim([0 1.3])
+    ylabel('Mean error / chance')
+    title({'Lower = better (1 = chance)', sprintf('perpendicular vs center: signed-rank p = %.3g', s.p_perpVsCenter)})
+    fixTicks
+
+    % 4) Decoded vs center direction
+    subplot(2, 2, 4)
+    hand = th.centerDir(s.ok);
+    neural = hand + wrapDiff(th.neuralDir(s.ok) - hand);
+    scatter(hand, neural, 12, colors(4, :), 'filled', 'MarkerFaceAlpha', 0.4)
+    hold on
+    plot([0 360], [0 360], 'k--')
+    axis([0 360 -180 540]); xticks(0:90:360); yticks(-180:90:540)
+    axis square
+    xlabel('Direction toward the center of curvature (deg)')
+    ylabel('Decoded direction (deg)')
+    title(sprintf('circ. corr = %.2f', s.rho_center))
+    fixTicks
+
+    subtitle('Direction decoded at neural turns: perpendicular to the hand path, or toward the center of curvature?');
+    annotation('textbox', [0,0,1,1], 'string', data.fname, 'LineStyle', 'none');
+    saveFigure(gcf, data, 'neuralTurnHandDirGeom')
 end

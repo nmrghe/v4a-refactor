@@ -25,6 +25,15 @@ function data = getNeuralTurnHandDir(data, varargin)
 %                 from the hand position at the start of the segment to the
 %                 hand position at its end (next neural turn).
 %    A direction is NaN when the hand moves less than 'MinDist' cm.
+% 4) CURVATURE of hand segment k: a circle is fitted to the hand path of the
+%    segment (positions every 10 ms, least squares, Kasa fit):
+%    - centerDir   : direction from the hand position at the start of the
+%                    segment to the center of the circle (center of curvature)
+%    - radius      : radius of the circle (cm; large for straight segments)
+%    - straightness: chord / path length of the segment (1 = straight)
+%    The direction perpendicular to the hand path at the start of the
+%    segment is initDir +/- 90 deg; centerDir is close to the one of the two
+%    on the inner side of the curve.
 %
 % OPTIONS (name-value):
 % - 'HandLag' : (s) delay of the hand segment relative to the neural turns (default 0)
@@ -40,6 +49,7 @@ function data = getNeuralTurnHandDir(data, varargin)
 % - neuralDir             : direction decoded at the start turn (deg, 0-359)
 % - initDir, chordDir     : hand directions (deg, 0-360, NaN if undefined)
 % - initDist, chordDist   : the corresponding hand displacements (cm)
+% - centerDir, radius, straightness : curvature of the hand segment (NaN if undefined)
 
     p = inputParser;
     addParameter(p, 'HandLag', 0);
@@ -50,7 +60,7 @@ function data = getNeuralTurnHandDir(data, varargin)
     t = data.neural_t(:)';
 
     s = struct('trial', [], 't1', [], 't2', [], 'neuralDir', [], 'initDir', [], 'chordDir', [], ...
-        'initDist', [], 'chordDist', []);
+        'initDist', [], 'chordDist', [], 'centerDir', [], 'radius', [], 'straightness', []);
     for iTrial = 1:data.nTrial
         tStart = data.targon_t(iTrial, 2);
         tEnd = data.targreached_t(iTrial, data.nReach+1);
@@ -67,6 +77,11 @@ function data = getNeuralTurnHandDir(data, varargin)
             hy = interp1(data.behav_t, data.hand_y(iTrial, :), tq);
             [initDir, initDist] = displacementDir(hx([1 2]), hy([1 2]), prm.MinDist);
             [chordDir, chordDist] = displacementDir(hx([1 3]), hy([1 3]), prm.MinDist);
+            % hand path of the segment (every 10 ms) and its circle
+            tPath = unique([tq(1):0.01:tq(3), tq(3)]);
+            px = interp1(data.behav_t, data.hand_x(iTrial, :), tPath);
+            py = interp1(data.behav_t, data.hand_y(iTrial, :), tPath);
+            [centerDir, radius, straightness] = curvatureDir(px, py, prm.MinDist);
 
             s.trial(end+1, 1) = iTrial;
             s.t1(end+1, 1) = t1;
@@ -76,6 +91,9 @@ function data = getNeuralTurnHandDir(data, varargin)
             s.chordDir(end+1, 1) = chordDir;
             s.initDist(end+1, 1) = initDist;
             s.chordDist(end+1, 1) = chordDist;
+            s.centerDir(end+1, 1) = centerDir;
+            s.radius(end+1, 1) = radius;
+            s.straightness(end+1, 1) = straightness;
         end
     end
 
@@ -92,4 +110,34 @@ function [dir, dist] = displacementDir(x, y, minDist)
     if isnan(dist) || dist < minDist
         dir = nan;
     end
+end
+
+function [centerDir, radius, straightness] = curvatureDir(px, py, minDist)
+% Circle fitted to the path (px, py) by least squares (Kasa: x^2 + y^2 +
+% D x + E y + F = 0, linear in D, E, F; center (-D/2, -E/2)). Returns the
+% direction from the first point to the center (deg, 0-360), the radius
+% and chord / path length. NaN if the path is shorter than minDist or
+% (nearly) a straight line.
+    [centerDir, radius, straightness] = deal(nan);
+    ok = ~isnan(px) & ~isnan(py);
+    px = px(ok)'; py = py(ok)';
+    if length(px) < 3
+        return
+    end
+    pathLength = sum(hypot(diff(px), diff(py)));
+    if pathLength < minDist
+        return
+    end
+    straightness = hypot(px(end) - px(1), py(end) - py(1))/pathLength;
+    x0 = mean(px); y0 = mean(py); % fit on centered coordinates (better conditioned)
+    cx = px - x0; cy = py - y0;
+    M = [cx cy ones(size(cx))];
+    if rcond(M'*M) < 1e-12 % collinear points: no circle
+        return
+    end
+    coef = M \ -(cx.^2 + cy.^2);
+    center = -coef(1:2)'/2;
+    radius = sqrt(max(sum(center.^2) - coef(3), 0));
+    center = center + [x0 y0];
+    centerDir = mod(atan2d(center(2) - py(1), center(1) - px(1)), 360);
 end
