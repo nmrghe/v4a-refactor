@@ -39,9 +39,24 @@
 %                            (data.neural_dir: projection on the manifold),
 %                            colored like the manifold, updated at every frame
 % - top right : neural state in the prep subspace, its path since the last
-%               target, neural turns, and the IC manifold (colored by angle);
-%               inset: decoded direction (arrow length = distance to the
-%               manifold center, relative to the manifold radius)
+%               target, neural turns, and
+%               opt.decoder = 'manifold' -> the IC manifold (colored by
+%                   angle); decoded direction = angle of the closest manifold
+%                   point (data.neural_dir); inset: decoded direction (arrow
+%                   length = distance to the manifold center / manifold radius)
+%               opt.decoder = 'IC' -> no manifold: the condition-averaged
+%                   ICs of the center-out movement (dots) and, in the
+%                   background, the direction decoded at every point of the
+%                   plane (color = direction, fading to white as the norm
+%                   decreases if opt.IC_mapNorm). Decoded direction = vote of
+%                   the ICs weighted by inverse distance (getNeuralDirection
+%                   'IC', decodeDirIC): a direction and a norm (1 at an IC,
+%                   ~0 far from all of them). The norm scales all the arrows
+%                   (pinned arrows, current-position arrow, compass needle,
+%                   inset arrow).
+%               Everything that shows the decoded direction (arrows,
+%               compass, inset, decoded trace of the bottom-left panel)
+%               uses the chosen decoder.
 % - bottom    : bottomPanels = 'raster' -> hand vs decoded direction over
 %               time, and raster of the most modulated units around t
 %               bottomPanels = 'pc34'   -> projections on PC3 and PC4
@@ -89,6 +104,9 @@ opt.arrow_length = 1;        % cm
 opt.show_turn_compass = 1;   % inset compass on the hand panel: direction decoded at the last neural turn
 opt.compass_corner = 'NE';   % corner of the hand panel for the compass: 'NE', 'NW', 'SE' or 'SW'
 opt.decodedDir_display = 'turns'; % 'turns': compass + arrows at neural turns; 'current': arrow at the current hand position (decoded direction at every frame)
+opt.decoder = 'manifold';    % 'manifold': closest manifold point; 'IC': inverse-distance weighted vote of the center-out ICs (direction + norm)
+opt.IC_power = 2;            % ('IC') exponent of the inverse-distance weights (larger = closest IC dominates more)
+opt.IC_mapNorm = 1;          % ('IC') background map faded to white as the norm decreases (0: direction only)
 visible = 'off';             % show every frame while rendering
 
 switch opt.decodedDir_display
@@ -99,17 +117,24 @@ switch opt.decodedDir_display
     otherwise
         error('opt.decodedDir_display must be ''turns'' or ''current''.')
 end
+if strcmp(opt.decoder, 'IC')
+    opt.show_decoded_state = 0; % no manifold point to show
+end
 
 %% Render every session
 for iSession = 1:length(sessions)
     session = sessions{iSession};
     data = loadSession(session, 'gpfa');
     data = getNeuralTurns(data); % temporary: recompute with the latest version
+    data = setDecoder(data, opt); % data.dec_dir, data.dec_norm
     if opt.show_turn_arrows && strcmp(opt.arrow_anchor, 'hand')
-        data = getHandTurnDecodedDir(data, opt.arrow_maxLag, opt.arrow_minSpeed);
+        tmp = data;
+        tmp.neural_dir = data.dec_dir; % decoded direction of the chosen decoder
+        tmp = getHandTurnDecodedDir(tmp, opt.arrow_maxLag, opt.arrow_minSpeed);
+        data.handTurnDir = tmp.handTurnDir;
     end
     data = initFigureOutput(data, session, 'neural', savefig);
-    ses = sessionInfo(data, bottomPanels, nClust2keep);
+    ses = sessionInfo(data, opt, bottomPanels, nClust2keep);
 
     blocks = 0:nTrialPerBlock:data.nTrial;
     if blocks(end) < data.nTrial
@@ -134,6 +159,9 @@ for iSession = 1:length(sessions)
             end
             if strcmp(opt.decodedDir_display, 'current')
                 name = [name '_currentDirArrow'];
+            end
+            if strcmp(opt.decoder, 'IC')
+                name = [name '_ICdecoder'];
             end
             writerObj = VideoWriter([data.savepath 'video_neuralTraj_prepSubspace_' name '_trial_' ...
                 num2str(trials(1)) 'to' num2str(trials(end))], vid_extension);
@@ -172,7 +200,29 @@ disp('Done.')
 
 % ---------------------------------------------------------------- set up
 
-function ses = sessionInfo(data, bottomPanels, nClust2keep)
+function data = setDecoder(data, opt)
+% Decoded direction used everywhere in the video: data.dec_dir [nTime x
+% nTrial] (deg) and data.dec_norm (norm of the decoded vector; 1 for the
+% manifold decoder, which has no norm)
+    switch opt.decoder
+        case 'manifold'
+            data.dec_dir = data.neural_dir;
+            data.dec_norm = ones(size(data.neural_dir));
+        case 'IC'
+            data = getNeuralDirection(data, 'IC', 'Power', opt.IC_power);
+            data.dec_dir = data.neural_dirIC;
+            data.dec_norm = data.neural_dirIC_norm;
+        otherwise
+            error('opt.decoder must be ''manifold'' or ''IC''.')
+    end
+end
+
+function c = dirColor(data, dir)
+% Color of a direction (deg), as on the manifold (data.cmap2, 1 per deg)
+    c = data.cmap2(mod(round(dir), 360) + 1, :);
+end
+
+function ses = sessionInfo(data, opt, bottomPanels, nClust2keep)
 % Quantities that are constant within the session
     % manifold center and radius (decoded-direction inset)
     % (polyshape warns when it simplifies the manifold outline: silenced here only)
@@ -182,6 +232,11 @@ function ses = sessionInfo(data, bottomPanels, nClust2keep)
     ses.centroid_manifold = mean(poly_manifold.Vertices);
     [~, ses.radius_manifold] = dsearchn(data.manifold, ses.centroid_manifold);
     ses.nClust2keep = nClust2keep;
+    % neural panel limits, and the map of decoded directions of the IC decoder
+    ses.neuralLim = neuralLimits(data);
+    if strcmp(opt.decoder, 'IC')
+        ses.icMap = decodedDirMap(data, opt, ses.neuralLim);
+    end
     if strcmp(bottomPanels, 'raster')
         ses.clust2keep = topModulatedUnits(data, nClust2keep);
     end
@@ -244,10 +299,11 @@ function tr = trialInfo(data, opt, ses, iTrial)
     % Compass: neural turns from the first frame on, and their decoded direction
     ind = find(data.neural_turnId_singleTrial(iTrial, :) & data.neural_t' >= tr.tt_all(1));
     tr.compass_t = data.neural_t(ind);
-    tr.compass_dir = data.neural_dir(ind, iTrial);
+    tr.compass_dir = data.dec_dir(ind, iTrial);
+    tr.compass_norm = data.dec_norm(ind, iTrial);
 
     % Arrows on the hand path: time they appear, position, direction (NaN = grey dot)
-    tr.arrows = struct('t', [], 'x', [], 'y', [], 'dir', []);
+    tr.arrows = struct('t', [], 'x', [], 'y', [], 'dir', [], 'norm', []);
     if opt.show_turn_arrows
         switch opt.arrow_anchor
             case 'neural' % at every neural turn of the compass, hand position at that time
@@ -256,6 +312,7 @@ function tr = trialInfo(data, opt, ses, iTrial)
                 tr.arrows.x = tr.hx(ind)';
                 tr.arrows.y = tr.hy(ind)';
                 tr.arrows.dir = tr.compass_dir(:);
+                tr.arrows.norm = tr.compass_norm(:);
             case 'hand'   % at the hand turns, direction of the closest neural turn
                 h = data.handTurnDir;
                 k = h.trial == iTrial;
@@ -263,6 +320,10 @@ function tr = trialInfo(data, opt, ses, iTrial)
                 tr.arrows.x = h.x(k) - data.target_x(1);
                 tr.arrows.y = h.y(k) - data.target_y(1);
                 tr.arrows.dir = h.decoded_dir(k);
+                tr.arrows.norm = ones(sum(k), 1);
+                t_neural = h.t_neural(k);
+                ok = ~isnan(t_neural);
+                tr.arrows.norm(ok) = data.dec_norm(findIndices(t_neural(ok), data.neural_t), iTrial);
             otherwise
                 error('opt.arrow_anchor must be ''neural'' or ''hand''.')
         end
@@ -318,7 +379,7 @@ function [f, g] = initTrialFigure(data, opt, ses, tr, bottomPanels, nFramePerSec
     g.axBehav = subplot(2, 2, 1);
     g = initBehaviorPanel(data, opt, tr, g);
     g.axNeural = subplot(2, 2, 2);
-    g = initNeuralPanel(data, opt, tr, g);
+    g = initNeuralPanel(data, opt, ses, tr, g);
     switch bottomPanels
         case 'raster'
             g.dirCursor = initDirectionPanel(data, tr);
@@ -364,9 +425,10 @@ function g = initBehaviorPanel(data, opt, tr, g)
         if isnan(a.dir(k))
             g.arrowDot(k) = plot(a.x(k), a.y(k), '.', 'Color', [0.6 0.6 0.6], 'MarkerSize', 12, 'Visible', 'off');
         else
-            color = data.cmap2(a.dir(k)+1, :);
+            color = dirColor(data, a.dir(k));
+            L = opt.arrow_length*a.norm(k); % norm: 1 for the manifold decoder
             g.arrowDot(k) = plot(a.x(k), a.y(k), '.', 'Color', color, 'MarkerSize', 12, 'Visible', 'off');
-            g.arrow(k) = quiver(a.x(k), a.y(k), opt.arrow_length*cosd(a.dir(k)), opt.arrow_length*sind(a.dir(k)), ...
+            g.arrow(k) = quiver(a.x(k), a.y(k), L*cosd(a.dir(k)), L*sind(a.dir(k)), ...
                 0, 'Color', color, 'LineWidth', 2, 'MaxHeadSize', 0.8, 'Visible', 'off');
         end
         hold on
@@ -387,10 +449,22 @@ function g = initBehaviorPanel(data, opt, tr, g)
     set(gca, 'box', 'off')
 end
 
-function g = initNeuralPanel(data, opt, tr, g)
-% IC manifold colored by angle, axes, and the moving objects
-    scatter(data.manifold(:, 1), data.manifold(:, 2), 10, data.cmap2, 'filled')
-    hold on
+function g = initNeuralPanel(data, opt, ses, tr, g)
+% IC manifold colored by angle ('manifold' decoder) or map of the decoded
+% directions and ICs ('IC' decoder), axes, and the moving objects
+    switch opt.decoder
+        case 'manifold'
+            scatter(data.manifold(:, 1), data.manifold(:, 2), 10, data.cmap2, 'filled')
+            hold on
+        case 'IC'
+            m = ses.icMap;
+            image(m.x, m.y, m.img);
+            set(gca, 'YDir', 'normal')
+            hold on
+            scatter(data.dirIC.IC(:, 1), data.dirIC.IC(:, 2), 50, dirColor(data, data.dirIC.IC_dir), 'filled', ...
+                'MarkerEdgeColor', 'k', 'LineWidth', 1)
+            hold on
+    end
     plot(-10:0.1:10, zeros(size(-10:0.1:10)), 'k-', 'linewidth', 0.5)
     hold on
     plot(zeros(size(-10:0.1:10)), -10:0.1:10, 'k-', 'linewidth', 0.5)
@@ -402,14 +476,14 @@ function g = initNeuralPanel(data, opt, tr, g)
         'Visible', onOff(opt.show_decoded_state));
     g.neuralState = scatter(nan, nan, 60, tr.color, 'Marker', 'o', 'MarkerFaceColor', tr.color);
 
-    if strcmp(data.monkey, 'y')
-        axis([-2 2 -1 1])
-    elseif strcmp(data.monkey, 'j')
-        axis([-0.6 0.6 -0.7 0.7])
-    end
+    axis(ses.neuralLim)
     xlabel('PC 1')
     ylabel('PC 2')
-    title('Neural')
+    if strcmp(opt.decoder, 'IC')
+        title(sprintf('Neural (IC decoder, power %g)', opt.IC_power))
+    else
+        title('Neural')
+    end
     set(gca, 'TickDir', 'out');
     set(gca, 'box', 'off')
 end
@@ -422,7 +496,7 @@ function cursor = initDirectionPanel(data, tr)
     ind_neural = 1:findIndex(tr.t_max, data.neural_t);
     plot(data.behav_t(ind_behav), wrapTo360(data.hand_dir(tr.iTrial, ind_behav)), 'k-')
     hold on
-    plot(data.neural_t(ind_neural), wrapTo360(data.neural_dir(ind_neural, tr.iTrial)), 'k:')
+    plot(data.neural_t(ind_neural), wrapTo360(data.dec_dir(ind_neural, tr.iTrial)), 'k:')
     hold on
     cursor = xline(tr.tt_all(1), 'k-', 'linewidth', 4, 'alpha', 0.2);
     hold on
@@ -522,7 +596,7 @@ function updateFrame(data, opt, ses, tr, fr, g)
     updateNeuralPanel(data, opt, tr, fr, g)
     updateTargetText(tr, fr, g)
     if isfield(g, 'decodedDir')
-        updateDecodedDirInset(data, ses, tr, fr, g)
+        updateDecodedDirInset(data, opt, ses, tr, fr, g)
     end
     if isfield(g, 'compassNeedle')
         updateTurnCompass(data, tr, fr, g)
@@ -583,15 +657,15 @@ function updateBehaviorPanel(data, opt, tr, fr, g)
     end
 
     % arrow at the current hand position, pointing to the direction decoded
-    % from the current neural state (closest manifold point)
+    % from the current neural state (length scaled by the norm with the IC decoder)
     if isfield(g, 'currentArrow')
-        dir = data.neural_dir(fr.ind_neural_t, tr.iTrial);
+        dir = data.dec_dir(fr.ind_neural_t, tr.iTrial);
+        L = opt.arrow_length*data.dec_norm(fr.ind_neural_t, tr.iTrial);
         if isnan(dir) || isnan(tr.hx(fr.ind_behav_t))
             set(g.currentArrow, 'Visible', 'off')
         else
             set(g.currentArrow, 'XData', tr.hx(fr.ind_behav_t), 'YData', tr.hy(fr.ind_behav_t), ...
-                'UData', opt.arrow_length*cosd(dir), 'VData', opt.arrow_length*sind(dir), ...
-                'Color', data.cmap2(dir+1, :), 'Visible', 'on')
+                'UData', L*cosd(dir), 'VData', L*sind(dir), 'Color', dirColor(data, dir), 'Visible', 'on')
         end
     end
 
@@ -654,31 +728,79 @@ function updateTargetText(tr, fr, g)
     set(g.targText, 'String', ['Target ' num2str(iTarg) ' ' time_sgn ' ' sprintf('%0.2f', abs(t)) ' s'])
 end
 
-function updateDecodedDirInset(data, ses, tr, fr, g)
-% Arrow pointing to the decoded direction, its length being the distance of
-% the neural state to the manifold centroid / manifold radius
-    state = tr.state(fr.ind_neural_t, :);
-    ind_manifold = data.neural_dir(fr.ind_neural_t, tr.iTrial) + 1; % closest manifold point
-    r = sqrt(sum((state - ses.centroid_manifold).^2, 2))/ses.radius_manifold;
-    set(g.decodedDir, 'UData', r*cos(deg2rad(ind_manifold-1)), 'VData', r*sin(deg2rad(ind_manifold-1)))
+function updateDecodedDirInset(data, opt, ses, tr, fr, g)
+% Arrow pointing to the decoded direction. Its length is the distance of the
+% neural state to the manifold centroid / manifold radius ('manifold'
+% decoder), or the norm of the decoded vector ('IC' decoder)
+    dir = data.dec_dir(fr.ind_neural_t, tr.iTrial);
+    switch opt.decoder
+        case 'manifold'
+            state = tr.state(fr.ind_neural_t, :);
+            r = sqrt(sum((state - ses.centroid_manifold).^2, 2))/ses.radius_manifold;
+        case 'IC'
+            r = data.dec_norm(fr.ind_neural_t, tr.iTrial);
+    end
+    set(g.decodedDir, 'UData', r*cosd(dir), 'VData', r*sind(dir))
 end
 
 function updateTurnCompass(data, tr, fr, g)
 % Needle: direction decoded at the last neural turn shown so far (from the
 % first frame of the trial to tt); no needle before the first neural turn
     k = find(tr.compass_t <= fr.tt, 1, 'last');
-    if isempty(k)
+    if ~isempty(k) && isnan(tr.compass_dir(k))
+        set(g.compassNeedle, 'Visible', 'off')
+        set(g.compassTitle, 'String', 'undefined direction at the last neural turn')
+    elseif isempty(k)
         set(g.compassNeedle, 'Visible', 'off')
         set(g.compassTitle, 'String', 'no neural turn yet')
     else
         dir = tr.compass_dir(k);
-        set(g.compassNeedle, 'UData', 0.85*cosd(dir), 'VData', 0.85*sind(dir), ...
-            'Color', data.cmap2(dir+1, :), 'Visible', 'on')
-        set(g.compassTitle, 'String', sprintf('%d deg at neural turn', round(dir)))
+        r = 0.85*tr.compass_norm(k); % norm: 1 for the manifold decoder
+        set(g.compassNeedle, 'UData', r*cosd(dir), 'VData', r*sind(dir), ...
+            'Color', dirColor(data, dir), 'Visible', 'on')
+        if tr.compass_norm(k) < 1
+            set(g.compassTitle, 'String', sprintf('%d deg (norm %.2f) at neural turn', round(dir), tr.compass_norm(k)))
+        else
+            set(g.compassTitle, 'String', sprintf('%d deg at neural turn', round(dir)))
+        end
     end
 end
 
 % ----------------------------------------------------------------- helpers
+
+function lim = neuralLimits(data)
+% Axis limits of the neural panel: fixed per monkey (as before), otherwise
+% the range of the single-trial states (1st-99th percentile) and of the
+% ICs, with a 10% margin
+    if strcmp(data.monkey, 'y')
+        lim = [-2 2 -1 1];
+    elseif strcmp(data.monkey, 'j')
+        lim = [-0.6 0.6 -0.7 0.7];
+    else
+        x = reshape(data.proj2D_singletrial_state(:, 1, :), [], 1);
+        y = reshape(data.proj2D_singletrial_state(:, 2, :), [], 1);
+        x = [prctile(x, [1 99]) min(data.polygon_neural(:, 1)) max(data.polygon_neural(:, 1))];
+        y = [prctile(y, [1 99]) min(data.polygon_neural(:, 2)) max(data.polygon_neural(:, 2))];
+        lim = [min(x) max(x) min(y) max(y)];
+        lim = lim + 0.1*[-1 1 0 0]*(lim(2) - lim(1)) + 0.1*[0 0 -1 1]*(lim(4) - lim(3));
+    end
+end
+
+function m = decodedDirMap(data, opt, lim)
+% Direction decoded by the IC decoder at every point of a grid covering the
+% neural panel (200 x 200): RGB image with the color of the direction
+% (data.cmap2), faded to white as the norm decreases (opt.IC_mapNorm)
+    n = 200;
+    m.x = linspace(lim(1), lim(2), n);
+    m.y = linspace(lim(3), lim(4), n);
+    [X, Y] = meshgrid(m.x, m.y);
+    [dir, normDir] = decodeDirIC([X(:) Y(:)], data.dirIC.IC, data.dirIC.IC_dir, data.dirIC.power);
+    rgb = dirColor(data, dir);
+    if opt.IC_mapNorm
+        rgb = 1 - normDir.*(1 - rgb); % white at norm 0, full color at norm 1
+    end
+    m.img = reshape(rgb, n, n, 3);
+end
 
 function s = onOff(tf)
 % 'on' / 'off' from a logical
