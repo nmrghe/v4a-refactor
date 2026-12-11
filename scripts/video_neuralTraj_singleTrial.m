@@ -77,12 +77,12 @@ ccc;
 cfg = v4a_config();
 
 %% Parameters
-sessions = {'j210805-codraw'}; % e.g. cfg.sessions
+sessions = {'y180410-codraw'}; % e.g. cfg.sessions
 savefig = 1;
 
 bottomPanels = 'raster';     % 'raster' or 'pc34'
 vid_extension = 'MPEG-4';    % or 'Motion JPEG AVI'
-nTrialPerBlock = 2;          % trials per video
+nTrialPerBlock = 3;          % trials per video
 blocksToRender = 1;          % e.g. 1:nBlock for all trials
 nFramePerSec = 10;           % 10 frames/s of 20-ms bins = slowed x5
 nFlashFrames = 10;           % frames added at the end of each trial showing the whole trial path with all its arrows (10 = 1 s at 10 frames/s; 0 = none)
@@ -104,7 +104,7 @@ opt.arrow_length = 1;        % cm
 opt.show_turn_compass = 1;   % inset compass on the hand panel: direction decoded at the last neural turn
 opt.compass_corner = 'NE';   % corner of the hand panel for the compass: 'NE', 'NW', 'SE' or 'SW'
 opt.decodedDir_display = 'turns'; % 'turns': compass + arrows at neural turns; 'current': arrow at the current hand position (decoded direction at every frame)
-opt.decoder = 'manifold';    % 'manifold': closest manifold point; 'IC': inverse-distance weighted vote of the center-out ICs (direction + norm)
+opt.decoder = 'IC';    % 'manifold': closest manifold point; 'IC': inverse-distance weighted vote of the center-out ICs (direction + norm)
 opt.IC_power = 2;            % ('IC') exponent of the inverse-distance weights (larger = closest IC dominates more)
 opt.IC_mapNorm = 1;          % ('IC') background map faded to white as the norm decreases (0: direction only)
 visible = 'off';             % show every frame while rendering
