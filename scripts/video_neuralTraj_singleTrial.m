@@ -77,12 +77,12 @@ ccc;
 cfg = v4a_config();
 
 %% Parameters
-sessions = {'y180410-codraw'}; % e.g. cfg.sessions
+sessions = {'j210805-codraw'}; % e.g. cfg.sessions
 savefig = 1;
 
 bottomPanels = 'raster';     % 'raster' or 'pc34'
 vid_extension = 'MPEG-4';    % or 'Motion JPEG AVI'
-nTrialPerBlock = 5;          % trials per video
+nTrialPerBlock = 2;          % trials per video
 blocksToRender = 1;          % e.g. 1:nBlock for all trials
 nFramePerSec = 10;           % 10 frames/s of 20-ms bins = slowed x5
 nFlashFrames = 10;           % frames added at the end of each trial showing the whole trial path with all its arrows (10 = 1 s at 10 frames/s; 0 = none)
