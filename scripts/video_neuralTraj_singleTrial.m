@@ -27,7 +27,17 @@
 %               in between. The compass ring has the colors of the manifold
 %               (data.cmap2), placed at the hand-space direction each color
 %               encodes (0 deg = +x, 90 deg = +y), so the needle points in
-%               the physical direction
+%               the physical direction.
+%               opt.decodedDir_display chooses how the decoded direction is
+%               shown on the hand panel:
+%               'turns'   -> compass and arrows updated at the neural turns
+%                            (as above, with opt.show_turn_compass and
+%                            opt.show_turn_arrows)
+%               'current' -> no compass and no pinned arrows; one arrow at
+%                            the current hand position, pointing in the
+%                            direction decoded from the current neural state
+%                            (data.neural_dir: projection on the manifold),
+%                            colored like the manifold, updated at every frame
 % - top right : neural state in the prep subspace, its path since the last
 %               target, neural turns, and the IC manifold (colored by angle);
 %               inset: decoded direction (arrow length = distance to the
@@ -78,7 +88,17 @@ opt.arrow_minSpeed = 5;      % cm/s, ('hand' only) one arrow per dip of hand spe
 opt.arrow_length = 1;        % cm
 opt.show_turn_compass = 1;   % inset compass on the hand panel: direction decoded at the last neural turn
 opt.compass_corner = 'NE';   % corner of the hand panel for the compass: 'NE', 'NW', 'SE' or 'SW'
+opt.decodedDir_display = 'turns'; % 'turns': compass + arrows at neural turns; 'current': arrow at the current hand position (decoded direction at every frame)
 visible = 'off';             % show every frame while rendering
+
+switch opt.decodedDir_display
+    case 'turns'
+    case 'current' % replaces the compass and the turn arrows
+        opt.show_turn_arrows = 0;
+        opt.show_turn_compass = 0;
+    otherwise
+        error('opt.decodedDir_display must be ''turns'' or ''current''.')
+end
 
 %% Render every session
 for iSession = 1:length(sessions)
@@ -111,6 +131,9 @@ for iSession = 1:length(sessions)
             end
             if opt.show_turn_compass
                 name = [name '_turnCompass'];
+            end
+            if strcmp(opt.decodedDir_display, 'current')
+                name = [name '_currentDirArrow'];
             end
             writerObj = VideoWriter([data.savepath 'video_neuralTraj_prepSubspace_' name '_trial_' ...
                 num2str(trials(1)) 'to' num2str(trials(end))], vid_extension);
@@ -350,6 +373,9 @@ function g = initBehaviorPanel(data, opt, tr, g)
     end
 
     g.hand = scatter(nan, nan, 60, tr.color, 'Marker', 'o', 'MarkerFaceColor', 'w', 'LineWidth', 1);
+    if strcmp(opt.decodedDir_display, 'current') % arrow at the current hand position
+        g.currentArrow = quiver(0, 0, 0, 0, 0, 'Color', 'k', 'LineWidth', 2.5, 'MaxHeadSize', 0.8, 'Visible', 'off');
+    end
 
     offset = 1.5;
     axis([min(data.target_x)-offset-data.target_x(1) max(data.target_x)+offset-data.target_x(1) ...
@@ -554,6 +580,19 @@ function updateBehaviorPanel(data, opt, tr, fr, g)
     list_targon = tr.target_seq(tt >= tr.targon_times & tt < tr.targoff_times);
     for iTarg_ = 1:length(g.targFill)
         set(g.targFill(iTarg_), 'Visible', onOff(ismember(iTarg_, list_targon)))
+    end
+
+    % arrow at the current hand position, pointing to the direction decoded
+    % from the current neural state (closest manifold point)
+    if isfield(g, 'currentArrow')
+        dir = data.neural_dir(fr.ind_neural_t, tr.iTrial);
+        if isnan(dir) || isnan(tr.hx(fr.ind_behav_t))
+            set(g.currentArrow, 'Visible', 'off')
+        else
+            set(g.currentArrow, 'XData', tr.hx(fr.ind_behav_t), 'YData', tr.hy(fr.ind_behav_t), ...
+                'UData', opt.arrow_length*cosd(dir), 'VData', opt.arrow_length*sind(dir), ...
+                'Color', data.cmap2(dir+1, :), 'Visible', 'on')
+        end
     end
 
     % arrows on the visible part of the hand path (from fr.t_pathStart to tt)
