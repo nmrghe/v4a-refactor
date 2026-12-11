@@ -28,6 +28,17 @@
 %    Alignment onsets ignore the slowest bins of each segment (speed <
 %    minSpeedFrac x peak speed), where the direction is mostly noise.
 %
+% Exclusion (excludeOnsetBelow > 0): segments whose alignment onset is a
+% fraction of the segment < excludeOnsetBelow are removed from all the
+% statistics (alpha per straightness third, onset vs straightness, decoding),
+% e.g. a cluster of segments at onset ~0 and straightness ~1 judged to be
+% noise. NB: this selects segments on the measured onset itself, i.e. it
+% removes the segments aligned from their start, which are those the
+% straight (discrete) hypothesis predicts; the excluded segments are
+% described (duration, chord length, straightness) in the summary table and
+% shown in red in the onset vs straightness panel, to check what they are
+% (e.g. short segments, or turns close to each other in the neural space).
+%
 % Figure (one per session, figs/<session>/neural/turns/neuralHeading.pdf if
 % savefig); a table of all sessions is printed at the end.
 % (Checked on synthetic data: neural segments built straight align from
@@ -46,6 +57,7 @@ syncWin = 0.06;          % s
 alignThresh = 30;        % deg, the trajectory is heading toward the upcoming turn if alpha < alignThresh
 minSpeedFrac = 0.2;      % bins slower than this fraction of the segment's peak speed are ignored for the alignment onset
 errCrit = 30;            % deg, accuracy criterion for the decoding (in addition to 'below chance')
+excludeOnsetBelow = 0.2; % exclude segments with alignment onset (fraction of the segment) < this (0 = keep all)
 maxBack = 0.4;           % s, bins analyzed before the upcoming turn
 minSegBins = 4;          % shortest segment (neural bins)
 nPerm = 500;             % random re-pairings for the chance level
@@ -60,7 +72,10 @@ for iSession = 1:length(sessions)
 
     data = getNeuralHeading(data, 'Turns', turnSet, 'SyncWin', syncWin, 'AlignThresh', alignThresh, ...
         'MinSpeedFrac', minSpeedFrac, 'MaxBack', maxBack, 'MinSegBins', minSegBins);
+    [data, excl] = excludeSegments(data, excludeOnsetBelow);
     s = headingStats(data, nPerm, errCrit);
+    s.excl = excl;
+    s.summary = mergeStructs(s.summary, excl.summary);
     plotNeuralHeading(data, s)
 
     row = s.summary;
@@ -72,6 +87,41 @@ disp(movevars(stats, 'session', 'Before', 1))
 disp('Done.')
 
 %% Local functions
+
+function [data, excl] = excludeSegments(data, threshold)
+% Remove the segments with alignment onset fraction < threshold (segments
+% never aligned, onset NaN, are kept) from data.neuralHeading; the removed
+% segments are returned in excl.seg, with a description in excl.summary
+    nh = data.neuralHeading;
+    sg = nh.seg;
+    keep = ~(sg.alignOnset_frac < threshold);
+    excl.threshold = threshold;
+    excl.seg = structfun(@(v) v(~keep), sg, 'UniformOutput', false);
+
+    % remove them (segments and their bins), renumber the bins' segments
+    data.neuralHeading.seg = structfun(@(v) v(keep), sg, 'UniformOutput', false);
+    keepBin = keep(nh.bins.seg);
+    data.neuralHeading.bins = structfun(@(v) v(keepBin), nh.bins, 'UniformOutput', false);
+    newIndex = cumsum(keep);
+    data.neuralHeading.bins.seg = newIndex(data.neuralHeading.bins.seg);
+
+    % description of the excluded vs kept segments
+    dur = sg.tEnd - sg.tStart;
+    sm.excludeOnsetBelow = threshold;
+    sm.nExcluded = sum(~keep);
+    sm.fracExcluded = mean(~keep);
+    sm.medianDuration_ms_excl_kept = 1000*[median(dur(~keep)) median(dur(keep))];
+    sm.medianChord_excl_kept = [median(sg.chordLength(~keep)) median(sg.chordLength(keep))];
+    sm.medianStraightness_excl_kept = [median(sg.straightness(~keep)) median(sg.straightness(keep))];
+    excl.summary = sm;
+end
+
+function a = mergeStructs(a, b)
+% Fields of b added to a
+    for f = fieldnames(b)'
+        a.(f{1}) = b.(f{1});
+    end
+end
 
 function s = headingStats(data, nPerm, errCrit)
 % Alignment onset vs straightness; decoding error vs time to turn, with
@@ -215,10 +265,17 @@ function plotNeuralHeading(data, s)
     % 3) Alignment onset vs straightness
     subplot(2, 3, 3)
     scatter(sg.straightness, sg.alignOnset_frac, 15, 'k', 'filled', 'MarkerFaceAlpha', 0.4)
+    hold on
+    ex = s.excl.seg;
+    if ~isempty(ex.trial) % excluded segments
+        scatter(ex.straightness, ex.alignOnset_frac, 15, [0.85 0.1 0.1], 'filled', 'MarkerFaceAlpha', 0.4)
+        yline(s.excl.threshold, 'r:');
+        legend('kept', sprintf('excluded (%d)', length(ex.trial)), 'Location', 'best')
+    end
     xlabel('Straightness of the neural segment (chord / path)')
     ylabel({'Alignment onset', '(fraction of the segment elapsed)'})
     ylim([-0.05 1.05])
-    title({sprintf('Spearman rho = %.2f', s.rho_onsetStraight), ...
+    title({sprintf('Spearman rho = %.2f (kept segments)', s.rho_onsetStraight), ...
         sprintf('%.0f%% of segments aligned before the turn (alpha < %d deg)', 100*s.fracAligned, nh.params.AlignThresh)})
     fixTicks
 
@@ -252,7 +309,8 @@ function plotNeuralHeading(data, s)
     histogram(1000*sg.alignOnset_lead, 0:20:1000*nh.params.MaxBack + 200, 'FaceColor', [0.5 0.5 0.5])
     xlabel('Alignment onset before the upcoming turn (ms)')
     ylabel('Segments')
-    title(sprintf('median %.0f ms (%s turns)', s.summary.medianOnsetLead_ms, nh.params.Turns))
+    title({sprintf('median %.0f ms (%s turns)', s.summary.medianOnsetLead_ms, nh.params.Turns), ...
+        sprintf('%d segments excluded (onset fraction < %.2f)', s.summary.nExcluded, s.excl.threshold)})
     fixTicks
 
     subtitle('How early does the neural trajectory head toward the upcoming turn?');

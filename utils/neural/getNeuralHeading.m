@@ -60,7 +60,8 @@ function data = getNeuralHeading(data, varargin)
 %           data.behav_t, data.targon_t, data.targreached_t, data.nReach
 % ADDS data.neuralHeading with the parameters (params) and:
 % - seg  : one element per segment (vectors): trial, tStart, tEnd (s, turn
-%          k-1 and turn k), straightness, alignOnset_lead (s before the
+%          k-1 and turn k), straightness, chordLength (|S|, PC units),
+%          alignOnset_lead (s before the
 %          turn, NaN if never aligned), alignOnset_frac (0-1), handNext,
 %          turnDir (deg)
 % - bins : one element per neural bin of the segments (vectors): seg
@@ -78,7 +79,7 @@ function data = getNeuralHeading(data, varargin)
     prm = p.Results;
     t = data.neural_t(:)';
 
-    sg = struct('trial', [], 'tStart', [], 'tEnd', [], 'straightness', [], 'alignOnset_lead', [], ...
+    sg = struct('trial', [], 'tStart', [], 'tEnd', [], 'straightness', [], 'chordLength', [], 'alignOnset_lead', [], ...
         'alignOnset_frac', [], 'handNext', [], 'turnDir', []);
     bn = struct('seg', [], 'tToTurn', [], 'frac', [], 'alpha', [], 'decPosition', [], 'decHeading', []);
     for iTrial = 1:data.nTrial
@@ -143,6 +144,7 @@ function data = getNeuralHeading(data, varargin)
             sg.tStart(end+1, 1) = t(i0);
             sg.tEnd(end+1, 1) = t(i1);
             sg.straightness(end+1, 1) = norm(S)/max(pathLength, eps);
+            sg.chordLength(end+1, 1) = norm(S);
             if isnan(onsetBin)
                 sg.alignOnset_lead(end+1, 1) = nan;
                 sg.alignOnset_frac(end+1, 1) = nan;
